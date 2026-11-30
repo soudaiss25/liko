@@ -33,6 +33,14 @@ export default function Footer() {
         </div>
 
         <div className="footer-col">
+          <h4>Informations</h4>
+          <a href="/conditions-de-vente">Conditions de vente</a>
+          <a href="/retours">Retours</a>
+          <a href="/mentions-legales">Mentions légales</a>
+          <a href="/confidentialite">Confidentialité</a>
+        </div>
+
+        <div className="footer-col">
           <h4>Mon compte</h4>
           <a href="/login">Se connecter</a>
           <a href="/register">Créer un compte</a>
@@ -80,7 +88,7 @@ const css = `
   }
 
   @media (min-width: 700px) {
-    .footer-inner { grid-template-columns: 2fr 1fr 1fr; }
+    .footer-inner { grid-template-columns: 2fr 1fr 1fr 1fr; }
     .footer-brand { grid-column: auto; }
   }
 `
