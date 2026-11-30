@@ -19,6 +19,7 @@ import { ArrowLeft, X, Plus } from 'lucide-react'
 import { createClient } from '@/lib/supabase-browser'
 import Icone from '@/components/ui/Icone'
 import { envoyerPhotoProduit } from '@/lib/photos'
+import VariantesProduit from '@/components/admin/VariantesProduit'
 import { CATEGORIES, ORIGINES, formatKMF, prixPieceEnLot } from '@/lib/produit'
 
 import { C } from '@/lib/theme'
@@ -332,6 +333,15 @@ export default function FormulaireProduit({ produit, onAnnuler, onEnregistre }) 
             <span>Visible sur le site immédiatement</span>
           </label>
         </div>
+
+        {/* Tailles et couleurs : enregistrées tout de suite, donc seulement pour un produit qui existe déjà */}
+        {produit ? (
+          <VariantesProduit produitId={produit.id} />
+        ) : (
+          <p className="fp-aide" style={{ marginBottom: 16 }}>
+            Tailles et couleurs : enregistre d&apos;abord le produit, tu pourras ensuite en ajouter.
+          </p>
+        )}
 
         {erreur && <p role="alert" className="err">{erreur}</p>}
 

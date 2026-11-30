@@ -9,7 +9,7 @@
    Les deux listes sont fusionnées, sans doublon.
 */
 
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { createClient } from '@/lib/supabase-browser'
 import Header from '@/components/Header'
 import Footer from '@/components/Footer'
@@ -27,6 +27,7 @@ import {
 } from '@/lib/commandes'
 
 import { C } from '@/lib/theme'
+import { useAuMontage } from '@/lib/hooks'
 const EN_COURS = ['recue', 'confirmee', 'en_achat', 'expediee', 'arrivee', 'en_livraison', 'echec_livraison']
 
 export default function PageMesCommandes() {
@@ -71,7 +72,7 @@ export default function PageMesCommandes() {
     setChargement(false)
   }
 
-  useEffect(() => { charger() }, [])
+  useAuMontage(charger)
 
   /* Commandes de cet appareil pas encore liées à un compte */
   const sansCompte = commandes.filter((c) => c.rattachee === false)

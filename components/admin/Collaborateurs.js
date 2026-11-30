@@ -10,7 +10,7 @@
    (la seule à avoir le droit de créer des comptes).
 */
 
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { Globe, MapPin, Plus, Copy, Check, ArrowLeftRight, KeyRound, Users } from 'lucide-react'
 import { createClient } from '@/lib/supabase-browser'
 import { usernameValide, MESSAGE_USERNAME } from '@/lib/username'
@@ -20,6 +20,7 @@ import EtatVide from '@/components/ui/EtatVide'
 import { ChargementListe } from '@/components/ui/Squelette'
 
 import { C } from '@/lib/theme'
+import { useAuMontage } from '@/lib/hooks'
 const ROLES = {
   collab_etranger: { icone: Globe, label: 'À l\u2019étranger', detail: 'Prépare et expédie les envois' },
   collab_comores: { icone: MapPin, label: 'Aux Comores', detail: 'Réceptionne les colis, gère le stock' },
@@ -87,7 +88,7 @@ export default function Collaborateurs() {
     setChargement(false)
   }
 
-  useEffect(() => { charger() }, [])
+  useAuMontage(charger)
 
   const changer = (cle, valeur) => setForm({ ...form, [cle]: valeur })
 

@@ -75,3 +75,6 @@ jobs:
 
       - name: Vérification des migrations SQL
         run: node scripts/verifier-migrations.mjs
+
+      - name: "Codes d'erreur de la base traduits en français"
+        run: node scripts/verifier-codes-erreur.mjs

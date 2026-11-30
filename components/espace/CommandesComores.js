@@ -19,7 +19,7 @@ import Icone from '@/components/ui/Icone'
 import EtatVide from '@/components/ui/EtatVide'
 import BlocPaiements from '@/components/commande/BlocPaiements'
 import { avanceEnAttente, avanceNette, remboursementReste } from '@/lib/avance'
-import { formatKMF, normaliserTexte } from '@/lib/produit'
+import { formatKMF, normaliserTexte, libelleVariante } from '@/lib/produit'
 import { dateLocale, formatDateCourte, referenceEnvoi } from '@/lib/envois'
 import {
   STATUTS_COMMANDE, referenceCommande, labelIle, lienWhatsApp, messageWhatsAppClient,
@@ -173,7 +173,7 @@ function CarteCommande({ commande: c, onOuvrir }) {
         <span className={`badge badge-${statut.ton}`}>{statut.label}</span>
         {relancee && <span className="badge badge-or"><Icone icone={Bell} taille={16} /> Relancée</span>}
         {avanceEnAttente(c) && <span className="badge badge-or">Avance en attente</span>}
-        {c.statut === 'annulee' && remboursementReste(c) > 0 && <span className="badge badge-rouge">À rembourser</span>}
+        {remboursementReste(c) > 0 && <span className="badge badge-rouge">À rembourser</span>}
       </span>
       <span className="cc-ligne cc-fort">
         {c.client?.nom} · {c.client?.telephone} · {labelIle(c.ile)}
@@ -391,7 +391,7 @@ export function DetailCommande({ commande: c, onRetour, onTermine, onErreurRecha
                 <span className="cc-thumb"><ProduitImage produit={l} emojiSize={20} /></span>
                 <span className="cc-prod">
                   <b>{l.nom}</b>
-                  <span>{[l.taille, l.couleur].filter(Boolean).join(' · ')}</span>
+                  <span>{libelleVariante(l)}</span>
                   <span className={`cc-av cc-av-${av.ton}`}>{av.texte}</span>
                 </span>
                 <span className="cc-qte">× {l.quantite}</span>

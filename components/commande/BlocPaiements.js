@@ -20,7 +20,7 @@
 import { useState, useEffect } from 'react'
 import { createClient } from '@/lib/supabase-browser'
 import { MOYENS_PAIEMENT, referenceCommande, formatDate, messageErreurCommande } from '@/lib/commandes'
-import { avanceNette, avanceReste, remboursementReste } from '@/lib/avance'
+import { avanceNette, avanceReste, remboursementReste, texteRemboursement } from '@/lib/avance'
 import { formatKMF } from '@/lib/produit'
 import { C } from '@/lib/theme'
 
@@ -31,7 +31,8 @@ export default function BlocPaiements({ commande: c, executer, occupe }) {
   const reste = avanceReste(c)
   const aRendre = remboursementReste(c)
   const peutRecevoirAvance = c.statut === 'recue' && Number(c.montant_avance_requis) > 0 && reste > 0
-  const peutRembourser = c.statut === 'annulee' && aRendre > 0
+  // Un remboursement peut être dû même sans annulation (produit retiré d'une commande déjà avancée)
+  const peutRembourser = aRendre > 0
 
   const [historique, setHistorique] = useState([])
   useEffect(() => {
@@ -79,7 +80,7 @@ export default function BlocPaiements({ commande: c, executer, occupe }) {
       {peutRembourser && (
         <div className="bp-remb">
           <h2 className="bp-titre">Remboursement à faire : {formatKMF(aRendre)} KMF</h2>
-          <p className="bp-texte">Le client a annulé avant que ces produits soient achetés : son avance lui est rendue.</p>
+          <p className="bp-texte">{texteRemboursement(c)}</p>
           <FormulaireMouvement
             key={`remb-${c.id}-${aRendre}`}
             cle={`remb-${c.id}-${aRendre}`}
@@ -96,7 +97,7 @@ export default function BlocPaiements({ commande: c, executer, occupe }) {
         </div>
       )}
 
-      {c.statut === 'annulee' && Number(c.montant_rembourse) > 0 && !peutRembourser && (
+      {Number(c.montant_rembourse) > 0 && !peutRembourser && (
         <p className="bp-texte">Remboursé : {formatKMF(c.montant_rembourse)} KMF.</p>
       )}
 

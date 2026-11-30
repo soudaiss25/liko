@@ -20,7 +20,7 @@ import EtatVide from '@/components/ui/EtatVide'
 import { regrouperParProduit } from '@/lib/achats'
 import { referenceEnvoi, messageErreur } from '@/lib/envois'
 import { referenceCommande, texteDepuis, labelIle } from '@/lib/commandes'
-import { formatKMF } from '@/lib/produit'
+import { formatKMF, libelleVariante } from '@/lib/produit'
 
 import { C } from '@/lib/theme'
 export default function AAcheter({ lignes, brouillons, onPreparer, onRecharger, onMessage }) {
@@ -115,7 +115,7 @@ export default function AAcheter({ lignes, brouillons, onPreparer, onRecharger, 
                       aria-label={`Choisir ${referenceCommande(l.commande_numero)}`} />
                     <span className="aa-detail">
                       <b>{referenceCommande(l.commande_numero)} · {l.quantite} pce{l.quantite > 1 ? 's' : ''}</b>
-                      {(l.taille || l.couleur) && <span>{[l.taille, l.couleur].filter(Boolean).join(' · ')}</span>}
+                      {libelleVariante(l) && <span>{libelleVariante(l)}</span>}
                       <span>{labelIle(l.ile)} · confirmée {texteDepuis(l.confirmee_le)}</span>
                       {l.relance_le && l.relance_note && <span className="aa-note"><Icone icone={Bell} taille={16} /> {l.relance_note}</span>}
                     </span>

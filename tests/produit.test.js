@@ -71,3 +71,16 @@ describe('Recherche sans accents ni majuscules', () => {
     expect(normaliserTexte(null)).toBe('')
   })
 })
+
+import { libelleVariante } from '@/lib/produit'
+describe('Libellé d\u2019une variante', () => {
+  it('« Taille M · Noir »', () => {
+    expect(libelleVariante({ taille: 'M', couleur: 'Noir' })).toBe('Taille M · Noir')
+  })
+  it('taille seule, couleur seule, ou rien', () => {
+    expect(libelleVariante({ taille: 'L', couleur: null })).toBe('Taille L')
+    expect(libelleVariante({ taille: null, couleur: 'Rouge' })).toBe('Rouge')
+    expect(libelleVariante({})).toBe('')
+    expect(libelleVariante(null)).toBe('')
+  })
+})

@@ -9,7 +9,7 @@
             réactiver un produit, annuler. Toutes passent par les guichets SQL.
 */
 
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { createClient } from '@/lib/supabase-browser'
 import { RefreshCw, ArrowLeft, Check, Phone, MessageCircle, TriangleAlert } from 'lucide-react'
 import ProduitImage from '@/components/ProduitImage'
@@ -18,13 +18,14 @@ import Badge from '@/components/ui/Badge'
 import BlocPaiements from '@/components/commande/BlocPaiements'
 import { avanceReste, avanceEnAttente, remboursementReste } from '@/lib/avance'
 import { ChargementListe } from '@/components/ui/Squelette'
-import { formatKMF, normaliserTexte } from '@/lib/produit'
+import { formatKMF, normaliserTexte, libelleVariante } from '@/lib/produit'
 import {
   STATUTS_COMMANDE, referenceCommande, formatDate, labelIle, lienSuivi,
   lienWhatsApp, messageWhatsAppClient, messageErreurCommande,
 } from '@/lib/commandes'
 
 import { C } from '@/lib/theme'
+import { useAuMontage } from '@/lib/hooks'
 const FILTRES = [
   { id: 'a_confirmer', label: 'À confirmer', test: (c) => c.statut === 'recue' },
   { id: 'en_cours', label: 'En cours', test: (c) => ['confirmee', 'en_achat', 'expediee', 'arrivee', 'en_livraison'].includes(c.statut) },
@@ -35,7 +36,7 @@ const FILTRES = [
 /* Une commande "à surveiller" = quelque chose bloque et demande une décision */
 function aSurveiller(c) {
   if (c.statut === 'echec_livraison') return true
-  if (c.statut === 'annulee' && remboursementReste(c) > 0) return true // un remboursement est à faire
+  if (remboursementReste(c) > 0) return true // un remboursement est à faire (même sans annulation)
   if (['livree', 'annulee'].includes(c.statut)) return false
   return (c.lignes || []).some((l) => l.etat === 'indisponible' ||
     (l.quantite_recue != null && l.etat !== 'retiree' && l.quantite_recue < l.quantite))
@@ -61,7 +62,7 @@ export default function Commandes({ onChange }) {
     setChargement(false)
   }
 
-  useEffect(() => { charger() }, [])
+  useAuMontage(charger)
 
   /* Toutes les actions passent par ici : appel du guichet, message, rechargement */
   const agir = async (fonction, params, texteSucces) => {
@@ -144,7 +145,7 @@ export default function Commandes({ onChange }) {
                     <b>{referenceCommande(c.numero)}</b>
                     <Badge ton={s.ton}>{s.label}</Badge>
                     {avanceEnAttente(c) && <Badge ton="or">Avance en attente</Badge>}
-                    {c.statut === 'annulee' && remboursementReste(c) > 0 && <Badge ton="rouge">À rembourser</Badge>}
+                    {remboursementReste(c) > 0 && <Badge ton="rouge">À rembourser</Badge>}
                     {aSurveiller(c) && <Badge ton="rouge">À surveiller</Badge>}
                   </span>
                   <span className="ac-ligne-client">
@@ -293,7 +294,7 @@ function DetailCommande({ commande: c, message, onRetour, agir }) {
                       <span className="ac-thumb"><ProduitImage produit={l} emojiSize={18} /></span>
                       <span className="ac-ligne-produit-info">
                         <b>{l.nom}</b>
-                        <span>{l.quantite} × {formatKMF(l.prix_unitaire)} KMF{l.taille ? ` · ${l.taille}` : ''}{l.couleur ? ` · ${l.couleur}` : ''}</span>
+                        <span>{l.quantite} × {formatKMF(l.prix_unitaire)} KMF{libelleVariante(l) ? ` · ${libelleVariante(l)}` : ''}</span>
                         {l.envoi_numero && (
                           <span className="ac-envoi">
                             Envoi ENV-{String(l.envoi_numero).padStart(4, '0')} · {l.envoi_statut === 'brouillon' ? 'en préparation' : l.envoi_statut === 'en_route' ? 'en route' : 'reçu'}

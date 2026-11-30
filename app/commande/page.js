@@ -14,13 +14,13 @@
 
 import { useState, useEffect } from 'react'
 import { createClient } from '@/lib/supabase-browser'
-import { getPanier, viderPanier, retirerDuPanier } from '@/lib/cart'
+import { getPanier, viderPanier, retirerDuPanier, problemeLigne } from '@/lib/cart'
 import { Check, ArrowLeft, ShoppingCart } from 'lucide-react'
 import ProduitImage from '@/components/ProduitImage'
 import Icone from '@/components/ui/Icone'
 import EtatVide from '@/components/ui/EtatVide'
 import { ChargementListe } from '@/components/ui/Squelette'
-import { formatKMF } from '@/lib/produit'
+import { formatKMF, libelleVariante } from '@/lib/produit'
 import {
   ILES, INDICATIFS, referenceCommande, lienSuivi, lienWhatsApp,
   memoriserSuivi, messageErreurCommande,
@@ -30,6 +30,7 @@ import { avanceEstimee } from '@/lib/avance'
 import InstructionsAvance from '@/components/commande/InstructionsAvance'
 
 import { C } from '@/lib/theme'
+import Link from 'next/link'
 /* "+269 333 44 55" → { indicatif: '+269', numero: '333 44 55' } */
 function decouperTelephone(tel) {
   if (!tel) return { indicatif: '+269', numero: '' }
@@ -53,6 +54,7 @@ export default function PageCommande() {
   const [chargement, setChargement] = useState(true)
   const [panier, setPanier] = useState([])       // [{ id, mode, quantite }]
   const [produits, setProduits] = useState({})   // { id: produit }
+  const [variantes, setVariantes] = useState([])  // variantes (taille / couleur) des produits du panier
   const [frais, setFrais] = useState({})         // { Moheli: 1500, … }
   const [compte, setCompte] = useState(null)     // profil si connecté
 
@@ -74,15 +76,19 @@ export default function PageCommande() {
       setPanier(lignes)
 
       const ids = [...new Set(lignes.map((l) => l.id))]
-      const [resProduits, resFrais, resUser] = await Promise.all([
+      const [resProduits, resVariantes, resFrais, resUser] = await Promise.all([
         ids.length
           ? supabase.from('produits').select('id, nom, categorie, images, prix_detail, prix_gros, qte_min_gros, mode_paiement, avance_unitaire, actif').in('id', ids)
+          : Promise.resolve({ data: [] }),
+        ids.length
+          ? supabase.from('variantes').select('id, produit_id, taille, couleur, disponible').in('produit_id', ids)
           : Promise.resolve({ data: [] }),
         supabase.rpc('frais_livraison_iles'),
         supabase.auth.getUser(),
       ])
 
       setProduits(Object.fromEntries((resProduits.data || []).map((p) => [p.id, p])))
+      setVariantes(resVariantes.data || [])
       setFrais(resFrais.data || {})
 
       const user = resUser.data?.user
@@ -107,9 +113,11 @@ export default function PageCommande() {
   /* ── Calculs d'affichage (la base refait le calcul officiel) ── */
   const lignes = panier.map((l) => {
     const p = produits[l.id]
-    const indispo = !p || !p.actif || (l.mode === 'lot' && (!p.prix_gros || !p.qte_min_gros))
+    // Produit retiré, masqué, lot ou variante (taille / couleur) plus disponible : la ligne est signalée
+    const indispo = !!problemeLigne(l, p, variantes)
+    const variante = variantes.find((v) => v.id === l.variante_id)
     const total = !p ? 0 : l.mode === 'lot' ? l.quantite * (p.prix_gros || 0) : l.quantite * p.prix_detail
-    return { ...l, produit: p, indispo, total }
+    return { ...l, produit: p, variante, indispo, total }
   })
   const lignesIndispo = lignes.filter((l) => l.indispo)
   const sousTotal = lignes.filter((l) => !l.indispo).reduce((s, l) => s + l.total, 0)
@@ -119,7 +127,7 @@ export default function PageCommande() {
   const nbArticles = lignes.filter((l) => !l.indispo).reduce((s, l) => s + (l.mode === 'lot' ? l.quantite * (l.produit?.qte_min_gros || 1) : l.quantite), 0)
 
   const retirer = (l) => {
-    retirerDuPanier(l.id, l.mode)
+    retirerDuPanier(l.id, l.mode, l.variante_id)
     setPanier(getPanier())
     setErreurGlobale('')
   }
@@ -156,7 +164,10 @@ export default function PageCommande() {
 
     setEnvoi(true)
     const { data, error } = await supabase.rpc('passer_commande', {
-      p_lignes: panier.map((l) => ({ produit_id: l.id, mode: l.mode, quantite: l.quantite })),
+      p_lignes: panier.map((l) => ({
+        produit_id: l.id, mode: l.mode, quantite: l.quantite,
+        ...(l.variante_id ? { variante_id: l.variante_id } : {}), // taille / couleur choisie
+      })),
       p_infos: {
         prenom: form.prenom, nom: form.nom,
         telephone: telephoneComplet(form.indicatif, form.numero),
@@ -237,7 +248,7 @@ export default function PageCommande() {
 
           <div className="cm-merci-boutons">
             <a href={`/suivi/${confirmation.code_suivi}`} className="cm-btn-principal">Suivre ma commande</a>
-            <a href="/" className="cm-lien-simple">Continuer mes achats</a>
+            <Link href="/" className="cm-lien-simple">Continuer mes achats</Link>
           </div>
         </main>
       </div>
@@ -263,10 +274,11 @@ export default function PageCommande() {
     <>
       <ul className="cm-lignes">
         {lignes.map((l) => (
-          <li key={`${l.id}-${l.mode}`} className={`cm-ligne ${l.indispo ? 'cm-ligne-indispo' : ''}`}>
+          <li key={`${l.id}-${l.mode}-${l.variante_id || ''}`} className={`cm-ligne ${l.indispo ? 'cm-ligne-indispo' : ''}`}>
             <span className="cm-thumb"><ProduitImage produit={l.produit || { nom: '?' }} emojiSize={20} /></span>
             <span className="cm-ligne-info">
               <b>{l.produit?.nom || 'Produit retiré du catalogue'}</b>
+              {libelleVariante(l.variante) && <span>{libelleVariante(l.variante)}</span>}
               {l.indispo ? (
                 <span className="cm-indispo">
                   Plus disponible · <button onClick={() => retirer(l)}>Retirer</button>
@@ -461,7 +473,7 @@ function BarreTunnel() {
   return (
     <header className="cm-barre">
       <a href="/panier" className="cm-retour" aria-label="Retour au panier"><Icone icone={ArrowLeft} taille={18} /> Panier</a>
-      <a href="/" aria-label="Accueil Salut Marketplace"><img src="/logo.png" alt="Salut" className="cm-logo" /></a>
+      <Link href="/" aria-label="Accueil Salut Marketplace"><img src="/logo.png" alt="Salut" className="cm-logo" /></Link>
       <span className="cm-barre-droite">Paiement à la réception</span>
     </header>
   )

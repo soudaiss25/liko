@@ -13,6 +13,7 @@ import { Squelette } from '@/components/ui/Squelette'
 import { normaliserTexte } from '@/lib/produit'
 import { DELAI_LIVRAISON } from '@/lib/config'
 import { C } from '@/lib/theme'
+import { useAuMontage } from '@/lib/hooks'
 
 const CATEGORIES = ['Tout', 'Vêtements', 'Chaussures', 'Beauté', 'Accessoires', 'Maison', 'Tech']
 
@@ -49,7 +50,7 @@ export default function Catalogue() {
     setChargement(false)
   }
 
-  useEffect(() => { chargerProduits() }, [])
+  useAuMontage(chargerProduits)
 
   /* Recherche sans accents ni majuscules : "boubou brode" trouve "Boubou brodé" */
   const q = normaliserTexte(recherche)

@@ -20,7 +20,7 @@ import ProduitImage from '@/components/ProduitImage'
 import FriseCommande from '@/components/commande/FriseCommande'
 import InstructionsAvance from '@/components/commande/InstructionsAvance'
 import { avanceEnAttente, avanceReste, resteALaLivraison, remboursementReste } from '@/lib/avance'
-import { formatKMF } from '@/lib/produit'
+import { formatKMF, libelleVariante } from '@/lib/produit'
 import {
   ETAPES, STATUTS_COMMANDE, referenceCommande, formatDate, labelIle,
   lienSuivi, lienWhatsApp, memoriserSuivi, messageErreurCommande,
@@ -229,6 +229,7 @@ export default function PageSuivi() {
                     <span className="sv-thumb"><ProduitImage produit={l} emojiSize={20} /></span>
                     <span className="sv-ligne-info">
                       <b>{l.nom}</b>
+                      {libelleVariante(l) && <span>{libelleVariante(l)}</span>}
                       <span>
                         {l.etat === 'retiree' ? 'Retiré de la commande'
                           : l.etat === 'indisponible' ? 'En rupture chez le fournisseur'

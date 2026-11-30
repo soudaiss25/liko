@@ -14,12 +14,14 @@ import { Heart, Check, Minus, Plus, Truck, Banknote, PackageX } from 'lucide-rea
 import { ajouterAuPanier } from '@/lib/cart'
 import { formatKMF } from '@/lib/produit'
 import { C } from '@/lib/theme'
+import Link from 'next/link'
 
 export default function FicheProduit() {
   const { id } = useParams()
   const supabase = createClient()
 
   const [user, setUser] = useState(null)
+  const [estAdmin, setEstAdmin] = useState(false)
   const [produit, setProduit] = useState(null)
   const [variantes, setVariantes] = useState([])
   const [chargement, setChargement] = useState(true)
@@ -36,6 +38,11 @@ export default function FicheProduit() {
     const chargerUser = async () => {
       const { data: { user } } = await supabase.auth.getUser()
       setUser(user)
+      if (user) {
+        // Un admin peut consulter un produit masqué (bandeau d'avertissement, pas d'achat)
+        const { data: profil } = await supabase.from('users').select('role').eq('id', user.id).single()
+        setEstAdmin(profil?.role === 'admin')
+      }
     }
     chargerUser()
   }, [])
@@ -45,13 +52,16 @@ export default function FicheProduit() {
       setChargement(true)
       const { data: p } = await supabase.from('produits')
         // Colonnes listées une à une : jamais de prix d'achat côté visiteur
-        .select('id, nom, description, categorie, origine, prix_detail, prix_gros, qte_min_gros, mode_paiement, avance_unitaire, images')
+        .select('id, nom, description, categorie, origine, prix_detail, prix_gros, qte_min_gros, mode_paiement, avance_unitaire, actif, images')
         .eq('id', id)
         .single()
       setProduit(p)
       setPhotoActive(0)
 
-      const { data: v } = await supabase.from('variantes').select('*').eq('produit_id', id)
+      const { data: v } = await supabase.from('variantes')
+        .select('id, produit_id, taille, couleur, disponible')
+        .eq('produit_id', id)
+        .order('taille').order('couleur')
       setVariantes(v || [])
 
       setChargement(false)
@@ -63,6 +73,37 @@ export default function FicheProduit() {
 
   const tailles = [...new Set(variantes.map((v) => v.taille).filter(Boolean))]
   const couleurs = [...new Set(variantes.map((v) => v.couleur).filter(Boolean))]
+
+  /* Une taille est "disponible" s'il reste au moins une variante disponible avec elle
+     (et avec la couleur déjà choisie, s'il y en a une) ; idem pour une couleur. */
+  const aTailles = tailles.length > 0
+  const aCouleurs = couleurs.length > 0
+  const tailleDispo = (t) => variantes.some((v) => v.taille === t && v.disponible && (!couleurChoisie || v.couleur === couleurChoisie))
+  const couleurDispo = (c) => variantes.some((v) => v.couleur === c && v.disponible && (!tailleChoisie || v.taille === tailleChoisie))
+  const varianteChoisie = variantes.length === 0 ? null : variantes.find((v) =>
+    (!aTailles || v.taille === tailleChoisie) && (!aCouleurs || v.couleur === couleurChoisie)) || null
+
+  const choisirTaille = (t) => {
+    setTailleChoisie(t)
+    // Si la couleur déjà choisie n'existe plus dans cette taille, on la décoche
+    if (couleurChoisie && !variantes.some((v) => v.taille === t && v.couleur === couleurChoisie && v.disponible)) setCouleurChoisie(null)
+  }
+  const choisirCouleur = (c) => {
+    setCouleurChoisie(c)
+    if (tailleChoisie && !variantes.some((v) => v.couleur === c && v.taille === tailleChoisie && v.disponible)) setTailleChoisie(null)
+  }
+
+  const masquePourClients = produit && produit.actif === false
+  /* Pourquoi "Ajouter au panier" est désactivé (texte affiché sous le bouton) */
+  let raisonBloquee = ''
+  if (masquePourClients) raisonBloquee = 'Produit masqué : ajout au panier désactivé.'
+  else if (variantes.length > 0) {
+    if (aTailles && !tailleChoisie && aCouleurs && !couleurChoisie) raisonBloquee = 'Choisis une taille et une couleur.'
+    else if (aTailles && !tailleChoisie) raisonBloquee = 'Choisis une taille.'
+    else if (aCouleurs && !couleurChoisie) raisonBloquee = 'Choisis une couleur.'
+    else if (!varianteChoisie) raisonBloquee = 'Cette combinaison n\u2019existe pas.'
+    else if (!varianteChoisie.disponible) raisonBloquee = 'Cette combinaison n\u2019est plus disponible.'
+  }
 
   // En base, prix_gros = prix TOTAL du lot
   const enGros = mode === 'lot' && produit?.prix_gros
@@ -88,7 +129,8 @@ export default function FicheProduit() {
   }
 
   const ajouterPanier = () => {
-    ajouterAuPanier(produit.id, mode, quantite)
+    if (raisonBloquee) return
+    ajouterAuPanier(produit.id, mode, quantite, varianteChoisie?.id || null)
     setAjoute(true)
     setTimeout(() => setAjoute(false), 1800)
   }
@@ -115,15 +157,15 @@ export default function FicheProduit() {
     )
   }
 
-  if (!produit) {
+  if (!produit || (masquePourClients && !estAdmin)) {
     return (
       <div className="app">
         <style>{css}</style>
         <Header />
         <EtatVide
           icone={PackageX}
-          texte="Ce produit n'existe pas ou n'est plus disponible."
-          action={{ label: 'Retour au catalogue', href: '/' }}
+          texte="Ce produit n'est plus disponible."
+          action={{ label: 'Voir le catalogue', href: '/' }}
         />
         <BarreNavMobile />
       </div>
@@ -138,8 +180,11 @@ export default function FicheProduit() {
 
       {/* ── Fil d'ariane ── */}
       <div className="wrap">
+        {masquePourClients && estAdmin && (
+          <p className="bandeau-masque" role="status">Produit masqué : invisible pour les clients.</p>
+        )}
         <nav className="breadcrumb" aria-label="Fil d'Ariane">
-          <a href="/">Accueil</a> <span>/</span> <span>{produit.categorie}</span> <span>/</span>
+          <Link href="/">Accueil</Link> <span>/</span> <span>{produit.categorie}</span> <span>/</span>
           <span className="breadcrumb-current">{produit.nom}</span>
         </nav>
 
@@ -219,8 +264,10 @@ export default function FicheProduit() {
                 <div className="option-label">Taille</div>
                 <div className="option-row">
                   {tailles.map((t) => (
-                    <button key={t} onClick={() => setTailleChoisie(t)}
+                    <button key={t} onClick={() => choisirTaille(t)}
+                      disabled={!tailleDispo(t)}
                       aria-pressed={tailleChoisie === t}
+                      title={tailleDispo(t) ? undefined : 'Indisponible'}
                       className={`option-btn ${tailleChoisie === t ? 'option-on' : ''}`}>
                       {t}
                     </button>
@@ -235,8 +282,10 @@ export default function FicheProduit() {
                 <div className="option-label">Couleur</div>
                 <div className="option-row">
                   {couleurs.map((c) => (
-                    <button key={c} onClick={() => setCouleurChoisie(c)}
+                    <button key={c} onClick={() => choisirCouleur(c)}
+                      disabled={!couleurDispo(c)}
                       aria-pressed={couleurChoisie === c}
+                      title={couleurDispo(c) ? undefined : 'Indisponible'}
                       className={`option-btn ${couleurChoisie === c ? 'option-on' : ''}`}>
                       {c}
                     </button>
@@ -307,10 +356,11 @@ export default function FicheProduit() {
                   aria-pressed={favori} aria-label={favori ? 'Retirer des favoris' : 'Ajouter aux favoris'}>
                   <Icone icone={Heart} taille={24} fill={favori ? C.clay : 'none'} color={favori ? C.clay : C.inkDeep} />
                 </button>
-                <button onClick={ajouterPanier} className={`add-btn ${ajoute ? 'add-btn-done' : ''}`}>
+                <button onClick={ajouterPanier} disabled={!!raisonBloquee} className={`add-btn ${ajoute ? 'add-btn-done' : ''}`}>
                   {ajoute ? <><Icone icone={Check} /> Ajouté au panier</> : 'Ajouter au panier'}
                 </button>
               </div>
+              {raisonBloquee && <p className="add-raison" role="status">{raisonBloquee}</p>}
               {!user && (
                 <p className="guest-note">
                   Tu peux commander sans compte : la connexion est demandée seulement pour valider ta commande.
@@ -353,7 +403,8 @@ const css = `
   .breadcrumb a { color: ${C.inkSoft}; display: inline-flex; align-items: center; min-height: 44px; }
   .breadcrumb-current { color: ${C.inkDeep}; font-weight: 600; overflow-wrap: anywhere; }
 
-  .product-layout { display: grid; grid-template-columns: 1fr; gap: 24px; }
+  .product-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .visual-col { min-width: 0; }
   .sk-infos { display: flex; flex-direction: column; gap: 12px; }
 
   /* ── Visuel ── */
@@ -399,6 +450,13 @@ const css = `
   }
   .option-btn:hover { border-color: ${C.inkSoft}; }
   .option-on { border-color: ${C.ink}; background: ${C.ink}; color: ${C.white}; }
+  /* Combinaison indisponible : visible, barrée, non cliquable */
+  .option-btn:disabled { color: ${C.inkSoft}; background: ${C.bgGrey}; text-decoration: line-through; cursor: not-allowed; border-style: dashed; }
+  .option-btn:disabled:hover { border-color: ${C.line}; }
+  .add-btn:disabled { background: ${C.line}; color: ${C.inkSoft}; cursor: not-allowed; }
+  .add-btn:disabled:hover { background: ${C.line}; }
+  .add-raison { font-size: 14px; color: ${C.clay}; font-weight: 600; margin: 12px 0 0; line-height: 1.4; }
+  .bandeau-masque { background: #fbf0d9; border: 1px solid #e6c987; color: #4d3305; border-radius: 8px; padding: 12px 16px; margin: 0 0 16px; font-size: 15px; font-weight: 700; }
 
   .qty-row { display: flex; align-items: center; width: fit-content; border: 1.5px solid ${C.line}; border-radius: 8px; overflow: hidden; background: ${C.white}; }
   .qty-btn {

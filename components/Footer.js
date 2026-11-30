@@ -6,6 +6,7 @@ import { MessageCircle } from 'lucide-react'
 import Icone from '@/components/ui/Icone'
 import { C } from '@/lib/theme'
 import { NOM_BOUTIQUE, WHATSAPP_SERVICE, WHATSAPP_CHIFFRES } from '@/lib/config'
+import Link from 'next/link'
 
 export default function Footer() {
   return (
@@ -27,9 +28,17 @@ export default function Footer() {
 
         <div className="footer-col">
           <h4>Boutique</h4>
-          <a href="/">Tous les produits</a>
+          <Link href="/">Tous les produits</Link>
           <a href="/panier">Mon panier</a>
           <a href="/commandes">Suivre une commande</a>
+        </div>
+
+        <div className="footer-col">
+          <h4>Informations</h4>
+          <a href="/conditions-de-vente">Conditions de vente</a>
+          <a href="/retours">Retours</a>
+          <a href="/mentions-legales">Mentions légales</a>
+          <a href="/confidentialite">Confidentialité</a>
         </div>
 
         <div className="footer-col">
@@ -80,7 +89,7 @@ const css = `
   }
 
   @media (min-width: 700px) {
-    .footer-inner { grid-template-columns: 2fr 1fr 1fr; }
+    .footer-inner { grid-template-columns: 2fr 1fr 1fr 1fr; }
     .footer-brand { grid-column: auto; }
   }
 `

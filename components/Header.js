@@ -21,6 +21,7 @@ import Icone from '@/components/ui/Icone'
 import { getPanierCount } from '@/lib/cart'
 import { WHATSAPP_SERVICE, WHATSAPP_CHIFFRES } from '@/lib/config'
 import { C } from '@/lib/theme'
+import Link from 'next/link'
 
 export default function Header({ search, onSearchChange }) {
   const supabase = createClient()
@@ -48,8 +49,8 @@ export default function Header({ search, onSearchChange }) {
   }, [])
 
   useEffect(() => {
-    setNbPanier(getPanierCount())
     const maj = () => setNbPanier(getPanierCount())
+    Promise.resolve().then(maj) // lecture initiale (après la phase synchrone de l'effet)
     window.addEventListener('panier-modifie', maj)
     return () => window.removeEventListener('panier-modifie', maj)
   }, [])
@@ -83,10 +84,10 @@ export default function Header({ search, onSearchChange }) {
       {/* ── Header principal ── */}
       <header className="hd-header">
         <div className="hd-header-inner">
-          <a href="/" className="hd-brand" aria-label="Salut, retour à l'accueil">
+          <Link href="/" className="hd-brand" aria-label="Salut, retour à l'accueil">
             <img src="/logo.png" alt="" className="hd-brand-logo" />
             <span className="hd-brand-name">Salut</span>
-          </a>
+          </Link>
 
           <form onSubmit={soumettreRecherche} className="hd-searchbar" role="search">
             <input
