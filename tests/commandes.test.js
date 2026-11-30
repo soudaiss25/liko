@@ -90,3 +90,17 @@ describe('Messages d\u2019erreur de commande', () => {
     expect(messageErreurCommande({ message: 'fetch failed' })).toMatch(/connexion internet/)
   })
 })
+
+describe('Messages des variantes (taille / couleur)', () => {
+  it('demande de choisir la variante, en nommant le produit', () => {
+    expect(messageErreurCommande({ message: 'VARIANTE_OBLIGATOIRE:Robe d\u2019été' })).toMatch(/Choisis la taille et la couleur de « Robe d’été »/)
+  })
+  it('dit qu\u2019une variante n\u2019est plus disponible, avec la taille et la couleur', () => {
+    const m = messageErreurCommande({ message: 'VARIANTE_INDISPONIBLE:Robe (M · Noir)' })
+    expect(m).toMatch(/« Robe \(M · Noir\) » n.est plus disponible/)
+    expect(m).toMatch(/Retire-le de ton panier/)
+  })
+  it('signale une variante qui n\u2019existe pas', () => {
+    expect(messageErreurCommande({ message: 'VARIANTE_INVALIDE:Robe' })).toMatch(/n.existe pas/)
+  })
+})

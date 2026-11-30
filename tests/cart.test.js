@@ -59,3 +59,52 @@ describe('Robustesse', () => {
     expect(getPanier()).toEqual([])
   })
 })
+
+describe('Variantes (taille / couleur)', () => {
+  it('deux variantes du même produit = deux lignes', () => {
+    ajouterAuPanier('robe', 'unite', 1, 'v-m')
+    ajouterAuPanier('robe', 'unite', 1, 'v-l')
+    expect(getPanier()).toEqual([
+      { id: 'robe', mode: 'unite', quantite: 1, variante_id: 'v-m' },
+      { id: 'robe', mode: 'unite', quantite: 1, variante_id: 'v-l' },
+    ])
+  })
+  it('regroupe la même variante', () => {
+    ajouterAuPanier('robe', 'unite', 1, 'v-m')
+    ajouterAuPanier('robe', 'unite', 2, 'v-m')
+    expect(getPanier()).toEqual([{ id: 'robe', mode: 'unite', quantite: 3, variante_id: 'v-m' }])
+  })
+  it('une ligne sans variante et une ligne avec variante restent séparées', () => {
+    ajouterAuPanier('robe', 'unite', 1)
+    ajouterAuPanier('robe', 'unite', 1, 'v-m')
+    expect(getPanier()).toHaveLength(2)
+  })
+  it('modifie la quantité de la bonne variante seulement', () => {
+    ajouterAuPanier('robe', 'unite', 1, 'v-m')
+    ajouterAuPanier('robe', 'unite', 1, 'v-l')
+    modifierQuantite('robe', 'unite', 4, 'v-l')
+    expect(getPanier().map((l) => l.quantite)).toEqual([1, 4])
+    modifierQuantite('robe', 'unite', 0, 'v-m')
+    expect(getPanier()).toEqual([{ id: 'robe', mode: 'unite', quantite: 4, variante_id: 'v-l' }])
+  })
+  it('retire uniquement la variante visée', () => {
+    ajouterAuPanier('robe', 'unite', 1, 'v-m')
+    ajouterAuPanier('robe', 'unite', 1, 'v-l')
+    retirerDuPanier('robe', 'unite', 'v-m')
+    expect(getPanier()).toEqual([{ id: 'robe', mode: 'unite', quantite: 1, variante_id: 'v-l' }])
+  })
+  it('reste compatible avec un panier enregistré avant les variantes', () => {
+    localStorage.setItem('salut_panier', JSON.stringify([{ id: 'robe', mode: 'unite', quantite: 2 }]))
+    ajouterAuPanier('robe', 'unite', 1)
+    expect(getPanier()).toEqual([{ id: 'robe', mode: 'unite', quantite: 3 }])
+    modifierQuantite('robe', 'unite', 1)
+    expect(getPanierCount()).toBe(1)
+    retirerDuPanier('robe', 'unite')
+    expect(getPanier()).toEqual([])
+  })
+  it('compte les pièces de toutes les variantes', () => {
+    ajouterAuPanier('robe', 'unite', 2, 'v-m')
+    ajouterAuPanier('robe', 'unite', 3, 'v-l')
+    expect(getPanierCount()).toBe(5)
+  })
+})
