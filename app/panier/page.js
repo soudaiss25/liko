@@ -64,7 +64,7 @@ export default function Panier() {
   }, [])
 
   useEffect(() => {
-    chargerPanier()
+    Promise.resolve().then(chargerPanier) // lecture initiale (après la phase synchrone de l'effet)
     // Si le panier change ailleurs sur la même page (rare ici), on se resynchronise
     window.addEventListener('panier-modifie', chargerPanier)
     return () => window.removeEventListener('panier-modifie', chargerPanier)

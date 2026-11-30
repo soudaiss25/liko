@@ -15,7 +15,7 @@
         Collaborateurs   → components/admin/Collaborateurs.js
 */
 
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { LayoutDashboard, ClipboardList, Package, Users, Lock, ExternalLink } from 'lucide-react'
 import { createClient } from '@/lib/supabase-browser'
 import Icone from '@/components/ui/Icone'
@@ -30,6 +30,8 @@ import Collaborateurs from '@/components/admin/Collaborateurs'
 import Commandes from '@/components/admin/Commandes'
 
 import { C } from '@/lib/theme'
+import { useAuMontage } from '@/lib/hooks'
+import Link from 'next/link'
 export default function Admin() {
   const supabase = createClient()
 
@@ -74,9 +76,7 @@ export default function Admin() {
     setChargementDonnees(false)
   }
 
-  useEffect(() => {
-    if (autorise) chargerDonnees()
-  }, [autorise])
+  useAuMontage(() => { if (autorise) chargerDonnees() }, [autorise])
 
   /* Nombre de commandes qui attendent ton appel de confirmation (pastille sur l'onglet) */
   const aConfirmer = commandes.filter((c) => c.statut === 'recue').length
@@ -141,7 +141,7 @@ export default function Admin() {
           <div className="refuse-emoji"><Icone icone={Lock} taille={32} /></div>
           <h1 className="refuse-title">Accès réservé</h1>
           <p className="refuse-sub">Cette page est réservée aux administrateurs de Salut Marketplace.</p>
-          <a href="/" className="refuse-btn">Retour à l&apos;accueil</a>
+          <Link href="/" className="refuse-btn">Retour à l&apos;accueil</Link>
         </div>
       </div>
     )
@@ -165,7 +165,7 @@ export default function Admin() {
             </div>
           </div>
           <div className="admin-actions">
-            <a href="/" className="admin-link">Voir le site <Icone icone={ExternalLink} taille={16} /></a>
+            <Link href="/" className="admin-link">Voir le site <Icone icone={ExternalLink} taille={16} /></Link>
             <button onClick={deconnexion} className="admin-logout">Déconnexion</button>
           </div>
         </div>

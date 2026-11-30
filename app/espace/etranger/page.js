@@ -14,7 +14,7 @@
    Toutes les écritures passent par les fonctions SQL (règles vérifiées dans la base).
 */
 
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { createClient } from '@/lib/supabase-browser'
 import CadreEspace from '@/components/espace/CadreEspace'
 import CarteEnvoi from '@/components/espace/CarteEnvoi'
@@ -33,6 +33,7 @@ import { referenceCommande } from '@/lib/commandes'
 import { formatKMF, normaliserTexte, libelleVariante } from '@/lib/produit'
 
 import { C } from '@/lib/theme'
+import { useAuMontage } from '@/lib/hooks'
 export default function PageEtranger() {
   return (
     <CadreEspace rolesAutorises={['collab_etranger']} titre="Achats & envois">
@@ -69,7 +70,7 @@ function EspaceEtranger() {
     setChargement(false)
   }
 
-  useEffect(() => { charger() }, [])
+  useAuMontage(charger)
 
   /* Appelé quand on quitte l'éditeur */
   const fermerEditeur = ({ texte, type = 'ok', ongletCible } = {}) => {

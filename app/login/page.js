@@ -1,11 +1,12 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { createClient } from '@/lib/supabase-browser'
 import CadreAuth from '@/components/ui/CadreAuth'
 import Champ, { Message } from '@/components/ui/Champ'
 import Bouton from '@/components/ui/Bouton'
 import { WHATSAPP_SERVICE, WHATSAPP_CHIFFRES } from '@/lib/config'
+import { useAuMontage } from '@/lib/hooks'
 
 /* Page à rouvrir après la connexion (?suite=/admin).
    Sécurité : on n'accepte qu'un chemin INTERNE ("/admin"), jamais une adresse
@@ -34,7 +35,7 @@ export default function Login() {
   const supabase = createClient()
 
   // Si on arrive ici depuis une page protégée, on l'affiche au-dessus du formulaire
-  useEffect(() => { setPageDemandee(lireSuite()) }, [])
+  useAuMontage(() => setPageDemandee(lireSuite()))
 
   /* ── Connexion ──
      1. On envoie identifiant + mot de passe à NOTRE serveur (/api/login)

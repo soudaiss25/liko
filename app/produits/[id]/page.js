@@ -14,6 +14,7 @@ import { Heart, Check, Minus, Plus, Truck, Banknote, PackageX } from 'lucide-rea
 import { ajouterAuPanier } from '@/lib/cart'
 import { formatKMF } from '@/lib/produit'
 import { C } from '@/lib/theme'
+import Link from 'next/link'
 
 export default function FicheProduit() {
   const { id } = useParams()
@@ -183,7 +184,7 @@ export default function FicheProduit() {
           <p className="bandeau-masque" role="status">Produit masqué : invisible pour les clients.</p>
         )}
         <nav className="breadcrumb" aria-label="Fil d'Ariane">
-          <a href="/">Accueil</a> <span>/</span> <span>{produit.categorie}</span> <span>/</span>
+          <Link href="/">Accueil</Link> <span>/</span> <span>{produit.categorie}</span> <span>/</span>
           <span className="breadcrumb-current">{produit.nom}</span>
         </nav>
 

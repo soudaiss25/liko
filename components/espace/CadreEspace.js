@@ -24,6 +24,7 @@ import { ChargementListe } from '@/components/ui/Squelette'
 import { useGardeAcces } from '@/lib/garde'
 
 import { C } from '@/lib/theme'
+import Link from 'next/link'
 export default function CadreEspace({ rolesAutorises, titre, children }) {
   const { etat, profil } = useGardeAcces(rolesAutorises)
 
@@ -51,7 +52,7 @@ export default function CadreEspace({ rolesAutorises, titre, children }) {
           <p className="refuse-sub">
             Ton compte n&apos;a pas accès à cet espace. Si c&apos;est une erreur, contacte l&apos;administrateur.
           </p>
-          <a href="/" className="btn-primary">Retour à l&apos;accueil</a>
+          <Link href="/" className="btn-primary">Retour à l&apos;accueil</Link>
         </div>
       </div>
     )

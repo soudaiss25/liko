@@ -9,7 +9,7 @@
             réactiver un produit, annuler. Toutes passent par les guichets SQL.
 */
 
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { createClient } from '@/lib/supabase-browser'
 import { RefreshCw, ArrowLeft, Check, Phone, MessageCircle, TriangleAlert } from 'lucide-react'
 import ProduitImage from '@/components/ProduitImage'
@@ -25,6 +25,7 @@ import {
 } from '@/lib/commandes'
 
 import { C } from '@/lib/theme'
+import { useAuMontage } from '@/lib/hooks'
 const FILTRES = [
   { id: 'a_confirmer', label: 'À confirmer', test: (c) => c.statut === 'recue' },
   { id: 'en_cours', label: 'En cours', test: (c) => ['confirmee', 'en_achat', 'expediee', 'arrivee', 'en_livraison'].includes(c.statut) },
@@ -61,7 +62,7 @@ export default function Commandes({ onChange }) {
     setChargement(false)
   }
 
-  useEffect(() => { charger() }, [])
+  useAuMontage(charger)
 
   /* Toutes les actions passent par ici : appel du guichet, message, rechargement */
   const agir = async (fonction, params, texteSucces) => {

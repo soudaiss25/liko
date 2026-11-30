@@ -30,6 +30,7 @@ import { avanceEstimee } from '@/lib/avance'
 import InstructionsAvance from '@/components/commande/InstructionsAvance'
 
 import { C } from '@/lib/theme'
+import Link from 'next/link'
 /* "+269 333 44 55" → { indicatif: '+269', numero: '333 44 55' } */
 function decouperTelephone(tel) {
   if (!tel) return { indicatif: '+269', numero: '' }
@@ -247,7 +248,7 @@ export default function PageCommande() {
 
           <div className="cm-merci-boutons">
             <a href={`/suivi/${confirmation.code_suivi}`} className="cm-btn-principal">Suivre ma commande</a>
-            <a href="/" className="cm-lien-simple">Continuer mes achats</a>
+            <Link href="/" className="cm-lien-simple">Continuer mes achats</Link>
           </div>
         </main>
       </div>
@@ -472,7 +473,7 @@ function BarreTunnel() {
   return (
     <header className="cm-barre">
       <a href="/panier" className="cm-retour" aria-label="Retour au panier"><Icone icone={ArrowLeft} taille={18} /> Panier</a>
-      <a href="/" aria-label="Accueil Salut Marketplace"><img src="/logo.png" alt="Salut" className="cm-logo" /></a>
+      <Link href="/" aria-label="Accueil Salut Marketplace"><img src="/logo.png" alt="Salut" className="cm-logo" /></Link>
       <span className="cm-barre-droite">Paiement à la réception</span>
     </header>
   )

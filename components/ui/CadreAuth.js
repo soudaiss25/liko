@@ -5,14 +5,15 @@
 */
 
 import { NOM_BOUTIQUE } from '@/lib/config'
+import Link from 'next/link'
 
 export default function CadreAuth({ titre, sous, children, liens }) {
   return (
     <main className="ui-auth">
-      <a href="/" className="ui-auth-marque" aria-label={`${NOM_BOUTIQUE}, retour à l'accueil`}>
+      <Link href="/" className="ui-auth-marque" aria-label={`${NOM_BOUTIQUE}, retour à l'accueil`}>
         <img src="/logo.png" alt="" />
         <span>Salut</span>
-      </a>
+      </Link>
       <div className="ui-auth-carte">
         <h1 className="ui-auth-titre">{titre}</h1>
         {sous && <p className="ui-auth-sous">{sous}</p>}

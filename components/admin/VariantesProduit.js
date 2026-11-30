@@ -11,12 +11,13 @@
    alors de la marquer "indisponible".
 */
 
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { Plus, Trash2 } from 'lucide-react'
 import { createClient } from '@/lib/supabase-browser'
 import Icone from '@/components/ui/Icone'
 import { libelleVariante } from '@/lib/produit'
 import { C } from '@/lib/theme'
+import { useAuMontage } from '@/lib/hooks'
 
 const COLONNES = 'id, produit_id, taille, couleur, disponible'
 
@@ -39,7 +40,7 @@ export default function VariantesProduit({ produitId }) {
     setChargement(false)
   }
 
-  useEffect(() => { recharger() }, [produitId])
+  useAuMontage(recharger, [produitId])
 
   const ajouter = async () => {
     const t = taille.trim()

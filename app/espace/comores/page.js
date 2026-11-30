@@ -13,7 +13,7 @@
    Il ne voit jamais les prix d'achat : la base ne les lui envoie pas.
 */
 
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { createClient } from '@/lib/supabase-browser'
 import CadreEspace from '@/components/espace/CadreEspace'
 import CarteEnvoi from '@/components/espace/CarteEnvoi'
@@ -32,6 +32,7 @@ import { normaliserTexte } from '@/lib/produit'
 import { referenceCommande, messageErreurCommande } from '@/lib/commandes'
 
 import { C } from '@/lib/theme'
+import { useAuMontage } from '@/lib/hooks'
 export default function PageComores() {
   return (
     <CadreEspace rolesAutorises={['collab_comores']} titre="Espace Comores">
@@ -71,7 +72,7 @@ function EspaceComores() {
     setChargement(false)
   }
 
-  useEffect(() => { charger() }, [])
+  useAuMontage(charger)
 
   const fermer = ({ texte, type = 'ok', ongletCible } = {}) => {
     setVue({ type: 'liste' })
