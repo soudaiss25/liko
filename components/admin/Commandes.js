@@ -18,7 +18,7 @@ import Badge from '@/components/ui/Badge'
 import BlocPaiements from '@/components/commande/BlocPaiements'
 import { avanceReste, avanceEnAttente, remboursementReste } from '@/lib/avance'
 import { ChargementListe } from '@/components/ui/Squelette'
-import { formatKMF, normaliserTexte } from '@/lib/produit'
+import { formatKMF, normaliserTexte, libelleVariante } from '@/lib/produit'
 import {
   STATUTS_COMMANDE, referenceCommande, formatDate, labelIle, lienSuivi,
   lienWhatsApp, messageWhatsAppClient, messageErreurCommande,
@@ -293,7 +293,7 @@ function DetailCommande({ commande: c, message, onRetour, agir }) {
                       <span className="ac-thumb"><ProduitImage produit={l} emojiSize={18} /></span>
                       <span className="ac-ligne-produit-info">
                         <b>{l.nom}</b>
-                        <span>{l.quantite} × {formatKMF(l.prix_unitaire)} KMF{l.taille ? ` · ${l.taille}` : ''}{l.couleur ? ` · ${l.couleur}` : ''}</span>
+                        <span>{l.quantite} × {formatKMF(l.prix_unitaire)} KMF{libelleVariante(l) ? ` · ${libelleVariante(l)}` : ''}</span>
                         {l.envoi_numero && (
                           <span className="ac-envoi">
                             Envoi ENV-{String(l.envoi_numero).padStart(4, '0')} · {l.envoi_statut === 'brouillon' ? 'en préparation' : l.envoi_statut === 'en_route' ? 'en route' : 'reçu'}

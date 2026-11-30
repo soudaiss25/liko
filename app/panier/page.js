@@ -10,7 +10,8 @@ import ProduitImage from '@/components/ProduitImage'
 import Icone from '@/components/ui/Icone'
 import EtatVide, { EtatErreur } from '@/components/ui/EtatVide'
 import { ChargementListe } from '@/components/ui/Squelette'
-import { getPanier, modifierQuantite, retirerDuPanier } from '@/lib/cart'
+import { getPanier, modifierQuantite, retirerDuPanier, problemeLigne } from '@/lib/cart'
+import { libelleVariante } from '@/lib/produit'
 import { avanceEstimee } from '@/lib/avance'
 import { C } from '@/lib/theme'
 
@@ -20,6 +21,7 @@ export default function Panier() {
   const [user, setUser] = useState(null)
   const [lignes, setLignes] = useState([])       // panier brut (localStorage)
   const [produits, setProduits] = useState({})   // { id: produit } — données fraîches Supabase
+  const [variantes, setVariantes] = useState([])  // variantes (taille / couleur) des produits du panier
   const [chargement, setChargement] = useState(true)
   const [erreur, setErreur] = useState(false)
 
@@ -39,6 +41,7 @@ export default function Panier() {
 
     if (panierBrut.length === 0) {
       setProduits({})
+      setVariantes([])
       setChargement(false)
       return
     }
@@ -46,9 +49,13 @@ export default function Panier() {
     const ids = [...new Set(panierBrut.map((l) => l.id))]
     const { data, error } = await supabase.from('produits')
       // Colonnes listées une à une : jamais de prix d'achat côté visiteur
-      .select('id, nom, categorie, images, prix_detail, prix_gros, qte_min_gros, mode_paiement, avance_unitaire')
+      .select('id, nom, categorie, images, prix_detail, prix_gros, qte_min_gros, mode_paiement, avance_unitaire, actif')
       .in('id', ids)
-    if (error) setErreur(true)
+    const resVariantes = await supabase.from('variantes')
+      .select('id, produit_id, taille, couleur, disponible')
+      .in('produit_id', ids)
+    if (error || resVariantes.error) setErreur(true)
+    setVariantes(resVariantes.data || [])
 
     const map = {}
     ;(data || []).forEach((p) => { map[p.id] = p })
@@ -63,13 +70,13 @@ export default function Panier() {
     return () => window.removeEventListener('panier-modifie', chargerPanier)
   }, [chargerPanier])
 
-  const changerQuantite = (id, mode, nouvelleQuantite) => {
-    modifierQuantite(id, mode, nouvelleQuantite)
+  const changerQuantite = (id, mode, nouvelleQuantite, varianteId) => {
+    modifierQuantite(id, mode, nouvelleQuantite, varianteId)
     chargerPanier()
   }
 
-  const retirer = (id, mode) => {
-    retirerDuPanier(id, mode)
+  const retirer = (id, mode, varianteId) => {
+    retirerDuPanier(id, mode, varianteId)
     chargerPanier()
   }
 
@@ -88,7 +95,11 @@ export default function Panier() {
     return ligne.quantite
   }
 
-  const lignesValides = lignes.filter((l) => produits[l.id])
+  // Une ligne dont le produit (ou la variante) n'existe plus, est masqué ou indisponible est signalée,
+  // exclue du total, et bloque le bouton "Passer la commande" tant qu'elle reste dans le panier.
+  const lignesProbleme = lignes.filter((l) => problemeLigne(l, produits[l.id], variantes))
+  const lignesValides = lignes.filter((l) => !problemeLigne(l, produits[l.id], variantes))
+  const varianteDe = (l) => variantes.find((v) => v.id === l.variante_id)
   const total = lignesValides.reduce((sum, l) => sum + prixLigne(l), 0)
   const nbArticles = lignesValides.reduce((sum, l) => sum + nbPiecesLigne(l), 0)
   const avance = avanceEstimee(lignesValides, produits) // affichage seulement : la base recalcule
@@ -108,7 +119,7 @@ export default function Panier() {
         ) : erreur ? (
           <EtatErreur texte="Ton panier ne s'est pas chargé. Vérifie ta connexion." onReessayer={chargerPanier} />
 
-        ) : lignesValides.length === 0 ? (
+        ) : lignes.length === 0 ? (
           <EtatVide
             icone={ShoppingCart}
             texte="Ton panier est vide."
@@ -127,16 +138,37 @@ export default function Panier() {
                 </div>
               )}
 
-              {lignesValides.map((ligne) => {
+              {lignes.map((ligne) => {
                 const p = produits[ligne.id]
+                const probleme = problemeLigne(ligne, p, variantes)
+                const cle = `${ligne.id}-${ligne.mode}-${ligne.variante_id || ''}`
+                if (probleme) {
+                  return (
+                    <div key={cle} className="ligne ligne-probleme">
+                      <div className="ligne-info ligne-info-large">
+                        <b className="ligne-name">{p?.nom || 'Un produit de ton panier'}</b>
+                        {libelleVariante(varianteDe(ligne)) && <div className="ligne-mode">{libelleVariante(varianteDe(ligne))}</div>}
+                        <p className="ligne-alerte" role="alert">{probleme}</p>
+                      </div>
+                      <div className="ligne-bas">
+                        <button onClick={() => retirer(ligne.id, ligne.mode, ligne.variante_id)} className="btn-retirer">
+                          <Icone icone={Trash2} taille={18} /> Retirer
+                        </button>
+                      </div>
+                    </div>
+                  )
+                }
                 return (
-                  <div key={`${ligne.id}-${ligne.mode}`} className="ligne">
+                  <div key={cle} className="ligne">
                     <a href={`/produits/${p.id}`} className="ligne-img" aria-label={`Voir ${p.nom}`}>
                       <ProduitImage produit={p} emojiSize={36} />
                     </a>
 
                     <div className="ligne-info">
                       <a href={`/produits/${p.id}`} className="ligne-name">{p.nom}</a>
+                      {libelleVariante(varianteDe(ligne)) && (
+                        <div className="ligne-variante">{libelleVariante(varianteDe(ligne))}</div>
+                      )}
                       <div className="ligne-mode">
                         {ligne.mode === 'lot'
                           ? `Lot de ${p.qte_min_gros || 6} pièces`
@@ -152,13 +184,13 @@ export default function Panier() {
                     <div className="ligne-bas">
                       <div className="ligne-qty">
                         <button
-                          onClick={() => changerQuantite(ligne.id, ligne.mode, ligne.quantite - 1)}
+                          onClick={() => changerQuantite(ligne.id, ligne.mode, ligne.quantite - 1, ligne.variante_id)}
                           className="qty-btn"
                           aria-label={`Diminuer la quantité de ${p.nom}`}
                         ><Icone icone={Minus} taille={18} /></button>
                         <span className="qty-value" aria-live="polite">{ligne.quantite}</span>
                         <button
-                          onClick={() => changerQuantite(ligne.id, ligne.mode, ligne.quantite + 1)}
+                          onClick={() => changerQuantite(ligne.id, ligne.mode, ligne.quantite + 1, ligne.variante_id)}
                           className="qty-btn"
                           aria-label={`Augmenter la quantité de ${p.nom}`}
                         ><Icone icone={Plus} taille={18} /></button>
@@ -168,7 +200,7 @@ export default function Panier() {
                         {prixLigne(ligne).toLocaleString('fr-FR')} <span>KMF</span>
                       </div>
 
-                      <button onClick={() => retirer(ligne.id, ligne.mode)} className="ligne-remove"
+                      <button onClick={() => retirer(ligne.id, ligne.mode, ligne.variante_id)} className="ligne-remove"
                         aria-label={`Retirer ${p.nom} du panier`}>
                         <Icone icone={Trash2} />
                       </button>
@@ -213,9 +245,18 @@ export default function Panier() {
                   </div>
                 )}
 
-                <a href="/commande" className="checkout-btn">
-                  Passer la commande
-                </a>
+                {lignesProbleme.length > 0 || lignesValides.length === 0 ? (
+                  <>
+                    <button className="checkout-btn checkout-off" disabled>Passer la commande</button>
+                    <p className="checkout-note" role="alert">
+                      Retire les produits qui ne sont plus disponibles pour continuer.
+                    </p>
+                  </>
+                ) : (
+                  <a href="/commande" className="checkout-btn">
+                    Passer la commande
+                  </a>
+                )}
 
                 {!user && (
                   <p className="checkout-note">
@@ -284,6 +325,16 @@ const css = `
   }
   .ligne-name:hover { text-decoration: underline; }
   .ligne-mode { font-size: 14px; color: ${C.inkSoft}; margin-bottom: 4px; }
+  .ligne-variante { font-size: 14px; font-weight: 700; color: ${C.inkDeep}; margin-bottom: 4px; }
+  .ligne-probleme { border-color: #e9c9c4; background: #fbf0ee; }
+  .ligne-info-large { grid-column: 1 / -1; }
+  .ligne-alerte { font-size: 15px; color: #a8453a; font-weight: 700; margin: 8px 0 0; line-height: 1.4; }
+  .btn-retirer {
+    display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: 8px; cursor: pointer;
+    background: ${C.white}; color: ${C.clay}; border: 1.5px solid #e9c9c4; font-family: inherit; font-size: 15px; font-weight: 700;
+  }
+  .checkout-off { background: ${C.line}; color: ${C.inkSoft}; border: none; cursor: not-allowed; width: 100%; font-family: inherit; }
+  .checkout-off:hover { background: ${C.line}; }
   .ligne-price-unit { font-size: 14px; color: ${C.inkSoft}; }
 
   .ligne-bas {

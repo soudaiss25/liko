@@ -13,7 +13,7 @@ import {
   STATUTS_ENVOI, referenceEnvoi, formatDateCourte, estEnRetard,
   labelMotif, totalPieces,
 } from '@/lib/envois'
-import { formatKMF } from '@/lib/produit'
+import { formatKMF, libelleVariante } from '@/lib/produit'
 
 import { C } from '@/lib/theme'
 export default function DetailEnvoi({ envoi, lignes, afficherPrix = false, onRetour }) {
@@ -71,6 +71,7 @@ export default function DetailEnvoi({ envoi, lignes, afficherPrix = false, onRet
                 <div className="de-thumb"><ProduitImage produit={l} emojiSize={20} /></div>
                 <div className="de-info">
                   <b>{l.nom}</b>
+                  {libelleVariante(l) && <span>{libelleVariante(l)}</span>}
                   {afficherPrix && l.prix_achat_unitaire != null && (
                     <span>{formatKMF(l.prix_achat_unitaire)} KMF / pièce</span>
                   )}

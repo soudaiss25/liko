@@ -108,3 +108,37 @@ describe('Variantes (taille / couleur)', () => {
     expect(getPanierCount()).toBe(5)
   })
 })
+
+import { problemeLigne } from '@/lib/cart'
+
+describe('Une ligne du panier est-elle encore achetable ?', () => {
+  const robe = { id: 'robe', actif: true, prix_gros: 18000, qte_min_gros: 10 }
+  const vM = { id: 'v-m', produit_id: 'robe', taille: 'M', couleur: 'Noir', disponible: true }
+  const vL = { id: 'v-l', produit_id: 'robe', taille: 'L', couleur: 'Noir', disponible: false }
+
+  it('produit actif sans variantes : rien à signaler', () => {
+    expect(problemeLigne({ id: 'robe', mode: 'unite', quantite: 1 }, robe, [])).toBeNull()
+  })
+  it('produit supprimé ou masqué : n\u2019est plus disponible', () => {
+    expect(problemeLigne({ id: 'robe', mode: 'unite', quantite: 1 }, undefined, [])).toMatch(/n.est plus disponible/)
+    expect(problemeLigne({ id: 'robe', mode: 'unite', quantite: 1 }, { ...robe, actif: false }, [])).toMatch(/n.est plus disponible/)
+  })
+  it('achat par lot devenu impossible', () => {
+    expect(problemeLigne({ id: 'robe', mode: 'lot', quantite: 1 }, { ...robe, prix_gros: null }, [])).toMatch(/par lot/)
+  })
+  it('variante disponible : rien à signaler', () => {
+    expect(problemeLigne({ id: 'robe', mode: 'unite', quantite: 1, variante_id: 'v-m' }, robe, [vM, vL])).toBeNull()
+  })
+  it('variante indisponible ou supprimée : signalée', () => {
+    expect(problemeLigne({ id: 'robe', mode: 'unite', quantite: 1, variante_id: 'v-l' }, robe, [vM, vL])).toMatch(/plus disponible/)
+    expect(problemeLigne({ id: 'robe', mode: 'unite', quantite: 1, variante_id: 'v-x' }, robe, [vM, vL])).toMatch(/plus disponible/)
+    expect(problemeLigne({ id: 'robe', mode: 'unite', quantite: 1, variante_id: 'v-m' }, robe, [])).toMatch(/n.existe plus/)
+  })
+  it('ancien panier sans variante alors que le produit en a maintenant : signalé', () => {
+    expect(problemeLigne({ id: 'robe', mode: 'unite', quantite: 1 }, robe, [vM])).toMatch(/plusieurs tailles ou couleurs/)
+  })
+  it('ignore les variantes des autres produits du panier', () => {
+    const autre = { id: 'v-z', produit_id: 'sac', taille: null, couleur: 'Rouge', disponible: true }
+    expect(problemeLigne({ id: 'robe', mode: 'unite', quantite: 1 }, robe, [autre])).toBeNull()
+  })
+})
