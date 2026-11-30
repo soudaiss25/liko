@@ -403,7 +403,8 @@ const css = `
   .breadcrumb a { color: ${C.inkSoft}; display: inline-flex; align-items: center; min-height: 44px; }
   .breadcrumb-current { color: ${C.inkDeep}; font-weight: 600; overflow-wrap: anywhere; }
 
-  .product-layout { display: grid; grid-template-columns: 1fr; gap: 24px; }
+  .product-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .visual-col { min-width: 0; }
   .sk-infos { display: flex; flex-direction: column; gap: 12px; }
 
   /* ── Visuel ── */
