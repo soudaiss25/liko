@@ -35,7 +35,7 @@ const FILTRES = [
 /* Une commande "à surveiller" = quelque chose bloque et demande une décision */
 function aSurveiller(c) {
   if (c.statut === 'echec_livraison') return true
-  if (c.statut === 'annulee' && remboursementReste(c) > 0) return true // un remboursement est à faire
+  if (remboursementReste(c) > 0) return true // un remboursement est à faire (même sans annulation)
   if (['livree', 'annulee'].includes(c.statut)) return false
   return (c.lignes || []).some((l) => l.etat === 'indisponible' ||
     (l.quantite_recue != null && l.etat !== 'retiree' && l.quantite_recue < l.quantite))
@@ -144,7 +144,7 @@ export default function Commandes({ onChange }) {
                     <b>{referenceCommande(c.numero)}</b>
                     <Badge ton={s.ton}>{s.label}</Badge>
                     {avanceEnAttente(c) && <Badge ton="or">Avance en attente</Badge>}
-                    {c.statut === 'annulee' && remboursementReste(c) > 0 && <Badge ton="rouge">À rembourser</Badge>}
+                    {remboursementReste(c) > 0 && <Badge ton="rouge">À rembourser</Badge>}
                     {aSurveiller(c) && <Badge ton="rouge">À surveiller</Badge>}
                   </span>
                   <span className="ac-ligne-client">

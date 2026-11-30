@@ -173,7 +173,7 @@ function CarteCommande({ commande: c, onOuvrir }) {
         <span className={`badge badge-${statut.ton}`}>{statut.label}</span>
         {relancee && <span className="badge badge-or"><Icone icone={Bell} taille={16} /> Relancée</span>}
         {avanceEnAttente(c) && <span className="badge badge-or">Avance en attente</span>}
-        {c.statut === 'annulee' && remboursementReste(c) > 0 && <span className="badge badge-rouge">À rembourser</span>}
+        {remboursementReste(c) > 0 && <span className="badge badge-rouge">À rembourser</span>}
       </span>
       <span className="cc-ligne cc-fort">
         {c.client?.nom} · {c.client?.telephone} · {labelIle(c.ile)}
