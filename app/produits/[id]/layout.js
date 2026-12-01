@@ -1,0 +1,31 @@
+import { produitPublic, urlDuSite } from '@/lib/site'
+import { formatKMF } from '@/lib/produit'
+
+/* Titre, description et image de partage propres à chaque fiche produit
+   (la page elle-même est interactive, donc ces informations se déclarent ici, côté serveur). */
+export async function generateMetadata({ params }) {
+  const { id } = await params
+  const p = await produitPublic(id)
+  if (!p) return { title: 'Produit indisponible — Salut', robots: { index: false } }
+
+  const description = (p.description || `${p.nom} à ${formatKMF(p.prix_detail)} KMF, livré sur les 3 îles des Comores. Paiement à la livraison.`).slice(0, 160)
+  const image = Array.isArray(p.images) && p.images[0] ? p.images[0] : null
+  return {
+    title: `${p.nom} — Salut`,
+    description,
+    alternates: { canonical: `${urlDuSite()}/produits/${p.id}` },
+    openGraph: {
+      title: p.nom,
+      description,
+      type: 'website',
+      locale: 'fr_FR',
+      url: `${urlDuSite()}/produits/${p.id}`,
+      images: image ? [{ url: image }] : undefined,
+    },
+    twitter: { card: image ? 'summary_large_image' : 'summary', title: p.nom, description },
+  }
+}
+
+export default function LayoutProduit({ children }) {
+  return children
+}
