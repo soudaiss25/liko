@@ -10,9 +10,10 @@ import ProduitImage from '@/components/ProduitImage'
 import Icone from '@/components/ui/Icone'
 import EtatVide from '@/components/ui/EtatVide'
 import { Squelette } from '@/components/ui/Squelette'
-import { Heart, Check, Minus, Plus, Truck, Banknote, PackageX } from 'lucide-react'
+import { Heart, Check, Minus, Plus, Truck, Banknote, PackageX, RotateCcw, MessageCircle } from 'lucide-react'
 import { ajouterAuPanier } from '@/lib/cart'
 import { formatKMF } from '@/lib/produit'
+import { WHATSAPP_CHIFFRES } from '@/lib/config'
 import { C } from '@/lib/theme'
 import Link from 'next/link'
 
@@ -372,6 +373,8 @@ export default function FicheProduit() {
             <div className="mini-trust">
               <div><Icone icone={Truck} /> <span><b>Livraison</b> Grande Comore, Anjouan, Mohéli</span></div>
               <div><Icone icone={Banknote} /> <span><b>Paiement à la livraison</b></span></div>
+              <div><Icone icone={RotateCcw} /> <span><b>Retours</b> <Link href="/retours" className="trust-lien">Voir la politique de retour</Link></span></div>
+              <div><Icone icone={MessageCircle} /> <span><b>Une question ?</b> <a href={`https://wa.me/${WHATSAPP_CHIFFRES}?text=${encodeURIComponent(`Bonjour, j'ai une question sur : ${produit.nom}`)}`} className="trust-lien" target="_blank" rel="noopener noreferrer">Écris-nous sur WhatsApp</a></span></div>
             </div>
           </div>
         </div>
@@ -439,6 +442,7 @@ const css = `
   .info-currency { font-size: 16px; font-weight: 600; color: ${C.inkSoft}; }
   .info-gros-active { font-size: 14px; font-weight: 700; color: ${C.leaf}; }
 
+  .trust-lien { color: ${C.inkDeep}; text-decoration: underline; text-underline-offset: 3px; }
   .info-desc { font-size: 16px; line-height: 1.6; color: ${C.inkDeep}; margin: 0 0 24px; }
 
   .option-block { margin-bottom: 24px; }
