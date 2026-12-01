@@ -32,6 +32,7 @@ import Commandes from '@/components/admin/Commandes'
 import { C } from '@/lib/theme'
 import { useAuMontage } from '@/lib/hooks'
 import Link from 'next/link'
+import { NOM_BOUTIQUE } from '@/lib/config'
 export default function Admin() {
   const supabase = createClient()
 
@@ -140,7 +141,7 @@ export default function Admin() {
         <div className="refuse-box">
           <div className="refuse-emoji"><Icone icone={Lock} taille={32} /></div>
           <h1 className="refuse-title">Accès réservé</h1>
-          <p className="refuse-sub">Cette page est réservée aux administrateurs de Salut Marketplace.</p>
+          <p className="refuse-sub">Cette page est réservée aux administrateurs de {NOM_BOUTIQUE}.</p>
           <Link href="/" className="refuse-btn">Retour à l&apos;accueil</Link>
         </div>
       </div>
@@ -158,7 +159,7 @@ export default function Admin() {
       <header className="admin-header">
         <div className="admin-header-inner">
           <div className="admin-brand">
-            <img src="/logo.png" alt="Salut" className="admin-logo" />
+            <img src="/logo.png" alt={NOM_BOUTIQUE} className="admin-logo" />
             <div>
               <div className="admin-title">Espace Admin</div>
               <div className="admin-sub">Connecté en tant que {prenom || 'admin'}</div>

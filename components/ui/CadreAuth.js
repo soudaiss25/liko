@@ -12,7 +12,7 @@ export default function CadreAuth({ titre, sous, children, liens }) {
     <main className="ui-auth">
       <Link href="/" className="ui-auth-marque" aria-label={`${NOM_BOUTIQUE}, retour à l'accueil`}>
         <img src="/logo.png" alt="" />
-        <span>Salut</span>
+        <span>{NOM_BOUTIQUE}</span>
       </Link>
       <div className="ui-auth-carte">
         <h1 className="ui-auth-titre">{titre}</h1>

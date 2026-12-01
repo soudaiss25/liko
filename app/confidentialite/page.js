@@ -1,9 +1,9 @@
 /* Brouillon rédigé automatiquement : à faire valider avant la mise en ligne. */
 
 import PageLegale, { AFaire } from '@/components/legal/PageLegale'
-import { WHATSAPP_CHIFFRES } from '@/lib/config'
+import { WHATSAPP_CHIFFRES, NOM_BOUTIQUE } from '@/lib/config'
 
-export const metadata = { title: 'Confidentialité — Salut' }
+export const metadata = { title: `Confidentialité — ${NOM_BOUTIQUE}` }
 
 export default function Confidentialite() {
   return (

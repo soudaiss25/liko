@@ -3,7 +3,7 @@
 import PageLegale, { AFaire } from '@/components/legal/PageLegale'
 import { DELAI_LIVRAISON, NOM_BOUTIQUE, WHATSAPP_CHIFFRES } from '@/lib/config'
 
-export const metadata = { title: 'Conditions de vente — Salut' }
+export const metadata = { title: `Conditions de vente — ${NOM_BOUTIQUE}` }
 
 export default function ConditionsDeVente() {
   return (

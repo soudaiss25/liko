@@ -25,6 +25,7 @@ import { useGardeAcces } from '@/lib/garde'
 
 import { C } from '@/lib/theme'
 import Link from 'next/link'
+import { NOM_BOUTIQUE } from '@/lib/config'
 export default function CadreEspace({ rolesAutorises, titre, children }) {
   const { etat, profil } = useGardeAcces(rolesAutorises)
 
@@ -65,7 +66,7 @@ export default function CadreEspace({ rolesAutorises, titre, children }) {
       <header className="esp-header">
         <div className="esp-header-inner">
           <div className="esp-brand">
-            <img src="/logo.png" alt="Salut" className="esp-logo" />
+            <img src="/logo.png" alt={NOM_BOUTIQUE} className="esp-logo" />
             <div>
               <div className="esp-title">{titre}</div>
               <div className="esp-sub">Bonjour {profil?.prenom || 'collaborateur'}</div>
