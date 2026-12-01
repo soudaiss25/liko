@@ -1,6 +1,7 @@
 import { Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { urlDuSite } from "@/lib/site";
+import { NOM_BOUTIQUE } from "@/lib/config"
 
 // Chargée UNE seule fois pour tout le site (pas de clignotement du texte)
 const jakarta = Plus_Jakarta_Sans({
@@ -12,8 +13,8 @@ const jakarta = Plus_Jakarta_Sans({
 
 export const metadata = {
   metadataBase: new URL(urlDuSite()),
-  openGraph: { siteName: "Salut", locale: "fr_FR", type: "website", images: [{ url: "/logo.png" }] },
-  title: "Salut — La marketplace des Comores",
+  openGraph: { siteName: NOM_BOUTIQUE, locale: "fr_FR", type: "website", images: [{ url: "/logo.png" }] },
+  title: `${NOM_BOUTIQUE} — La marketplace des Comores`,
   description:
     "Des produits venus de Chine, livrés sur les 3 îles des Comores. Payez à la livraison.",
   icons: { icon: "/logo.png" },

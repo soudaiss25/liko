@@ -19,7 +19,7 @@ import { createClient } from '@/lib/supabase-browser'
 import { Search, User, ShoppingCart } from 'lucide-react'
 import Icone from '@/components/ui/Icone'
 import { getPanierCount } from '@/lib/cart'
-import { WHATSAPP_SERVICE, WHATSAPP_CHIFFRES } from '@/lib/config'
+import { WHATSAPP_SERVICE, WHATSAPP_CHIFFRES, NOM_BOUTIQUE } from '@/lib/config'
 import { C } from '@/lib/theme'
 import Link from 'next/link'
 
@@ -84,9 +84,9 @@ export default function Header({ search, onSearchChange }) {
       {/* ── Header principal ── */}
       <header className="hd-header">
         <div className="hd-header-inner">
-          <Link href="/" className="hd-brand" aria-label="Salut, retour à l'accueil">
+          <Link href="/" className="hd-brand" aria-label={`${NOM_BOUTIQUE}, retour à l'accueil`}>
             <img src="/logo.png" alt="" className="hd-brand-logo" />
-            <span className="hd-brand-name">Salut</span>
+            <span className="hd-brand-name">{NOM_BOUTIQUE}</span>
           </Link>
 
           <form onSubmit={soumettreRecherche} className="hd-searchbar" role="search">

@@ -3,8 +3,9 @@ import Header from '@/components/Header'
 import Footer from '@/components/Footer'
 import Icone from '@/components/ui/Icone'
 import Bouton from '@/components/ui/Bouton'
+import { NOM_BOUTIQUE } from '@/lib/config'
 
-export const metadata = { title: 'Page introuvable — Salut' }
+export const metadata = { title: `Page introuvable — ${NOM_BOUTIQUE}` }
 
 export default function NotFound() {
   return (

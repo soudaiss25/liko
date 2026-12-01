@@ -3,7 +3,7 @@
 import PageLegale, { AFaire } from '@/components/legal/PageLegale'
 import { NOM_BOUTIQUE, WHATSAPP_CHIFFRES } from '@/lib/config'
 
-export const metadata = { title: 'Mentions légales — Salut' }
+export const metadata = { title: `Mentions légales — ${NOM_BOUTIQUE}` }
 
 export default function MentionsLegales() {
   return (

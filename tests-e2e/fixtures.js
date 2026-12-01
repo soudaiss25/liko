@@ -36,14 +36,23 @@ export const test = base.extend({
 
 export { expect }
 
-/* Connexion par le formulaire /login ; attend la sortie de la page de connexion */
+/* Connexion par le formulaire /login ; attend la sortie de la page de connexion.
+   L'API limite les connexions (5 par compte et 20 par adresse, toutes les 15 minutes) : on ne passe
+   donc par le formulaire qu'UNE fois par compte et par exécution, puis on réutilise les cookies. */
+const sessions = new Map()
+
 export async function seConnecter(page, role) {
+  if (sessions.has(role)) {
+    await page.context().addCookies(sessions.get(role))
+    return
+  }
   const { utilisateur, motDePasse } = identifiants(role)
   await page.goto('/login')
   await page.locator('#identifiant').fill(utilisateur)
   await page.locator('#password').fill(motDePasse)
   await page.getByRole('button', { name: 'Se connecter' }).click()
   await page.waitForURL((url) => !url.pathname.startsWith('/login'), { timeout: 30_000 })
+  sessions.set(role, await page.context().cookies())
 }
 
 /* La page ne doit pas déborder en largeur (pas de défilement horizontal) */

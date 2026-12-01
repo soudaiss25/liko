@@ -1,4 +1,4 @@
-# liko (Salut Marketplace)
+# Liko
 
 Marketplace de précommande pour les Comores : le client commande des produits achetés à l'étranger (Chine, Sénégal, Niger, Émirats, France), suit sa commande jusqu'à la livraison, et l'équipe gère les achats, les envois et les paiements depuis des espaces dédiés.
 

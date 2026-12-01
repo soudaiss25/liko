@@ -25,7 +25,7 @@ import {
   ILES, INDICATIFS, referenceCommande, lienSuivi, lienWhatsApp,
   memoriserSuivi, messageErreurCommande,
 } from '@/lib/commandes'
-import { DELAI_LIVRAISON } from '@/lib/config'
+import { DELAI_LIVRAISON, NOM_BOUTIQUE } from '@/lib/config'
 import { avanceEstimee } from '@/lib/avance'
 import InstructionsAvance from '@/components/commande/InstructionsAvance'
 
@@ -473,7 +473,7 @@ function BarreTunnel() {
   return (
     <header className="cm-barre">
       <a href="/panier" className="cm-retour" aria-label="Retour au panier"><Icone icone={ArrowLeft} taille={18} /> Panier</a>
-      <Link href="/" aria-label="Accueil Salut Marketplace"><img src="/logo.png" alt="Salut" className="cm-logo" /></Link>
+      <Link href="/" aria-label={`Accueil ${NOM_BOUTIQUE}`}><img src="/logo.png" alt={NOM_BOUTIQUE} className="cm-logo" /></Link>
       <span className="cm-barre-droite">Paiement à la réception</span>
     </header>
   )

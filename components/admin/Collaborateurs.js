@@ -21,6 +21,7 @@ import { ChargementListe } from '@/components/ui/Squelette'
 
 import { C } from '@/lib/theme'
 import { useAuMontage } from '@/lib/hooks'
+import { NOM_BOUTIQUE } from '@/lib/config'
 const ROLES = {
   collab_etranger: { icone: Globe, label: 'À l\u2019étranger', detail: 'Prépare et expédie les envois' },
   collab_comores: { icone: MapPin, label: 'Aux Comores', detail: 'Réceptionne les colis, gère le stock' },
@@ -143,7 +144,7 @@ export default function Collaborateurs() {
   const copierIdentifiants = async () => {
     const i = identifiantsCrees
     const texte =
-      `Bonjour ${i.prenom}, voici tes accès Salut Marketplace :\n` +
+      `Bonjour ${i.prenom}, voici tes accès ${NOM_BOUTIQUE} :\n` +
       `• Site : ${window.location.origin}/login\n` +
       `• Identifiant : ${i.username}\n` +
       `• Mot de passe : ${i.motDePasse}\n` +
