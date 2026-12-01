@@ -171,12 +171,12 @@ export default function Panier() {
                       )}
                       <div className="ligne-mode">
                         {ligne.mode === 'lot'
-                          ? `Lot de ${p.qte_min_gros || 6} pièces`
-                          : 'À l’unité'}
+                          ? `${p.qte_min_gros || 6} pièces d’un coup`
+                          : 'À la pièce'}
                       </div>
                       <div className="ligne-price-unit">
                         {ligne.mode === 'lot'
-                          ? `${Number(p.prix_gros).toLocaleString('fr-FR')} KMF le lot`
+                          ? `${Number(p.prix_gros).toLocaleString('fr-FR')} KMF les ${p.qte_min_gros || 6} pièces`
                           : `${Number(p.prix_detail).toLocaleString('fr-FR')} KMF la pièce`}
                       </div>
                     </div>
@@ -221,7 +221,7 @@ export default function Panier() {
                 </div>
                 <div className="summary-row">
                   <span>Livraison</span>
-                  <span className="summary-livraison">Calculée à l&apos;étape suivante</span>
+                  <span className="summary-livraison">Les frais dépendent de ton île. Tu les vois avant de confirmer.</span>
                 </div>
 
                 <div className="summary-divider" />
@@ -260,7 +260,7 @@ export default function Panier() {
 
                 {!user && (
                   <p className="checkout-note">
-                    {avance > 0 ? 'Tu peux commander sans compte.' : 'Tu peux commander sans compte : tu paies à la livraison.'}
+                    {'Pas besoin de compte : tu commandes avec ton prénom et ton téléphone.'}
                   </p>
                 )}
 

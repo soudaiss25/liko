@@ -35,6 +35,7 @@ export default function Footer() {
 
         <div className="footer-col">
           <h4>Informations</h4>
+          <a href="/a-propos">Qui sommes-nous</a>
           <a href="/conditions-de-vente">Conditions de vente</a>
           <a href="/retours">Retours</a>
           <a href="/mentions-legales">Mentions légales</a>

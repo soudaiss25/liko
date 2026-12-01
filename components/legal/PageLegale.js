@@ -15,17 +15,19 @@ export function AFaire({ children }) {
   return <strong style={{ color: C.clay }}>[À COMPLÉTER : {children}]</strong>
 }
 
-export default function PageLegale({ titre, children }) {
+export default function PageLegale({ titre, children, brouillon = true }) {
   return (
     <div className="pl-app">
       <style>{css}</style>
       <Header />
       <main className="pl-page">
         <h1>{titre}</h1>
-        <p className="pl-brouillon">
-          Version provisoire : ce texte doit être relu et validé avant la mise en ligne.
-          Les passages <AFaire>à remplir</AFaire> sont des informations que le site ne connaît pas.
-        </p>
+        {brouillon && (
+          <p className="pl-brouillon">
+            Version provisoire : ce texte doit être relu et validé avant la mise en ligne.
+            Les passages <AFaire>à remplir</AFaire> sont des informations que le site ne connaît pas.
+          </p>
+        )}
         {children}
       </main>
       <Footer />

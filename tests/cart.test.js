@@ -124,7 +124,7 @@ describe('Une ligne du panier est-elle encore achetable ?', () => {
     expect(problemeLigne({ id: 'robe', mode: 'unite', quantite: 1 }, { ...robe, actif: false }, [])).toMatch(/n.est plus disponible/)
   })
   it('achat par lot devenu impossible', () => {
-    expect(problemeLigne({ id: 'robe', mode: 'lot', quantite: 1 }, { ...robe, prix_gros: null }, [])).toMatch(/par lot/)
+    expect(problemeLigne({ id: 'robe', mode: 'lot', quantite: 1 }, { ...robe, prix_gros: null }, [])).toMatch(/plusieurs pièces d.un coup/)
   })
   it('variante disponible : rien à signaler', () => {
     expect(problemeLigne({ id: 'robe', mode: 'unite', quantite: 1, variante_id: 'v-m' }, robe, [vM, vL])).toBeNull()

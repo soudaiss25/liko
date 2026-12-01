@@ -17,8 +17,8 @@ export default function Retours() {
 
       <h2>Ton avance en cas d&apos;annulation</h2>
       <ul>
-        <li>L&apos;avance des produits <b>pas encore achetés</b> (pas encore mis dans un envoi) t&apos;est remboursée.</li>
-        <li>L&apos;avance des produits <b>déjà achetés</b> est conservée : elle n&apos;est plus remboursable.</li>
+        <li>Tant que {NOM_BOUTIQUE} <b>n&apos;a pas acheté ton produit auprès du fournisseur</b>, ton avance est remboursable si tu annules.</li>
+        <li>Une fois le produit acheté, l&apos;avance <b>ne peut plus être rendue</b>. Nous t&apos;appelons toujours avant d&apos;acheter.</li>
         <li>
           Si nous retirons un produit de ta commande (par exemple parce qu&apos;il est indisponible chez le fournisseur), la part
           d&apos;avance correspondante t&apos;est rendue, sauf si ce produit était déjà acheté.

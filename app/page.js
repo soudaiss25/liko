@@ -90,15 +90,15 @@ export default function Catalogue() {
         {/* ════════ BANDEAU ════════ */}
         <section className="promo" aria-label="Arrivage">
           <p className="promo-kicker">Arrivage de Chine</p>
-          <h1 className="promo-title">Prix direct usine</h1>
-          <p className="promo-sub">Livraison en {DELAI_LIVRAISON}. Tu paies à la réception.</p>
+          <h1 className="promo-title">Produits venus de Chine, livrés aux Comores.</h1>
+          <p className="promo-sub">Tu paies à la réception.</p>
           <button className="promo-cta" onClick={allerAuxProduits}>Voir les produits</button>
         </section>
 
         {/* Bandeau invité : on rassure (pas de compte obligatoire) au lieu de pousser à se connecter */}
         {!user && (
           <div className="guest-banner">
-            <span>Pas besoin de compte pour commander : tu paies à la livraison.</span>
+            <span>Pas besoin de compte : tu commandes avec ton prénom et ton téléphone.</span>
             <a href="/login" className="guest-banner-link">J&apos;ai un compte</a>
           </div>
         )}

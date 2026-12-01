@@ -17,7 +17,7 @@ export default function ConditionsDeVente() {
 
       <h2>2. Produits et prix</h2>
       <p>
-        Les prix sont indiqués en francs comoriens (KMF). Le prix d&apos;un produit peut être différent à l&apos;unité et par lot :
+        Les prix sont indiqués en francs comoriens (KMF). Le prix d&apos;un produit peut être moins cher quand tu en achètes plusieurs d&apos;un coup :
         le prix de chaque mode est affiché sur la fiche du produit. Les frais de livraison dépendent de l&apos;île et
         sont affichés avant la validation de la commande.
       </p>
@@ -46,11 +46,11 @@ export default function ConditionsDeVente() {
       <h2>5. Avance : quand est-elle remboursée ?</h2>
       <ul>
         <li>
-          Tant que le produit <b>n&apos;a pas été acheté</b> (c&apos;est-à-dire mis dans un envoi), l&apos;avance correspondante est
-          remboursable si tu annules ou si nous retirons ce produit de ta commande (par exemple parce qu&apos;il est indisponible).
+          Tant que {NOM_BOUTIQUE} <b>n&apos;a pas acheté ton produit auprès du fournisseur</b>, ton avance est remboursable si tu annules,
+          ou si nous retirons ce produit de ta commande (par exemple parce qu&apos;il est indisponible).
         </li>
         <li>
-          Une fois le produit acheté, l&apos;avance correspondante <b>n&apos;est plus remboursable</b>.
+          Une fois le produit acheté, l&apos;avance <b>ne peut plus être rendue</b>. Nous t&apos;appelons toujours avant d&apos;acheter.
         </li>
         <li>Les remboursements se font en espèces, par Huri Money ou par MVola, et sont enregistrés dans le suivi de ta commande.</li>
       </ul>
