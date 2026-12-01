@@ -1,7 +1,7 @@
 /* Brouillon rédigé automatiquement : à faire valider avant la mise en ligne. */
 
-import PageLegale, { AFaire } from '@/components/legal/PageLegale'
-import { WHATSAPP_CHIFFRES, NOM_BOUTIQUE } from '@/lib/config'
+import PageLegale from '@/components/legal/PageLegale'
+import { NOM_BOUTIQUE, WHATSAPP_CHIFFRES, EMAIL_CONTACT } from '@/lib/config'
 
 export const metadata = { title: `Confidentialité — ${NOM_BOUTIQUE}` }
 
@@ -46,22 +46,24 @@ export default function Confidentialite() {
       <h2>Qui y a accès</h2>
       <p>
         L&apos;équipe d&apos;administration du site et nos collaborateurs aux Comores (pour la livraison et l&apos;encaissement). Nos collaborateurs
-        à l&apos;étranger préparent les achats et les envois. Les données sont stockées chez notre prestataire de base de données.
-        <AFaire>liste des prestataires et pays où les données sont stockées</AFaire>
+        à l&apos;étranger préparent les achats et les envois. Nos prestataires : Supabase (base de données et comptes, données stockées
+        en Irlande), Vercel (hébergement du site), WhatsApp (service client).
       </p>
 
       <h2>Combien de temps nous les gardons</h2>
-      <p><AFaire>durée de conservation des commandes et des comptes</AFaire></p>
+      <p>Les comptes sont conservés tant qu&apos;ils sont actifs et supprimés après 3 ans d&apos;inactivité. Les commandes sont conservées 10 ans.</p>
 
       <h2>Tes droits</h2>
       <p>
         Tu peux demander à consulter, corriger ou supprimer tes informations en nous écrivant sur WhatsApp au{' '}
-        <a href={`https://wa.me/${WHATSAPP_CHIFFRES}`}>+269 379 76 74</a>. <AFaire>cadre légal applicable et autorité de
-        protection des données à citer</AFaire>
+        <a href={`https://wa.me/${WHATSAPP_CHIFFRES}`}>+269 379 76 74</a>. Cadre légal : loi comorienne du 26 juin 2014 portant protection des données à caractère personnel.
       </p>
 
       <h2>Responsable du traitement</h2>
-      <p><AFaire>nom de l&apos;entreprise et contact pour les données personnelles</AFaire></p>
+      <p>
+        L&apos;équipe {NOM_BOUTIQUE}, par WhatsApp
+        {EMAIL_CONTACT && <> ou par e-mail : <a href={`mailto:${EMAIL_CONTACT}`}>{EMAIL_CONTACT}</a></>}.
+      </p>
     </PageLegale>
   )
 }

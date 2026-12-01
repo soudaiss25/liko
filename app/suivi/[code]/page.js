@@ -26,6 +26,7 @@ import {
   lienSuivi, lienWhatsApp, memoriserSuivi, messageErreurCommande,
 } from '@/lib/commandes'
 import { WHATSAPP_SERVICE } from '@/lib/config'
+import { texteLivraisonEstimee } from '@/lib/livraison'
 
 import { C } from '@/lib/theme'
 export default function PageSuivi() {
@@ -144,7 +145,7 @@ export default function PageSuivi() {
         {/* ── En-tête : la réponse à "où en est ma commande ?" ── */}
         <section className={`sv-hero sv-hero-${statut.ton}`}>
           <div className="sv-hero-haut">
-            <span className="sv-ref">{referenceCommande(commande.numero)}</span>
+            <span className="sv-ref">Ma commande {referenceCommande(commande.numero)}</span>
             <span className="sv-date">Passée le {formatDate(commande.created_at)}</span>
           </div>
           <h1>
@@ -163,6 +164,9 @@ export default function PageSuivi() {
               <b>{formatKMF(resteALaLivraison(commande))} KMF</b>
             </div>
           )}
+          {aPayer && commande.statut !== 'echec_livraison' && (
+            <p className="sv-estimee">{texteLivraisonEstimee(commande.created_at)}</p>
+          )}
         </section>
 
         {message && <p role={message.type === 'err' ? 'alert' : 'status'} className={`sv-message sv-message-${message.type}`}>{message.texte}</p>}
@@ -180,8 +184,9 @@ export default function PageSuivi() {
               </>
             ) : (
               <p style={{ margin: 0 }}>
-                <a href={`/login?suite=/suivi/${code}`} style={{ color: C.ink, fontWeight: 700 }}>Connecte-toi ou crée un compte</a>,
-                puis reviens sur ce lien.
+                <a href={`/register`} style={{ color: C.ink, fontWeight: 700 }}>Crée un compte</a> pour retrouver cette commande
+                sur tous tes appareils. Tu as déjà un compte ?{' '}
+                <a href={`/login?suite=/suivi/${code}`} style={{ color: C.ink, fontWeight: 700 }}>Connecte-toi</a>.
               </p>
             )}
           </div>
@@ -278,6 +283,15 @@ export default function PageSuivi() {
             {commande.peut_annuler && (
               <p className="sv-aide">Tu peux annuler toi-même tant que nous ne t&apos;avons pas appelé pour confirmer.</p>
             )}
+            {WHATSAPP_SERVICE && aPayer && (
+              <p className="sv-aide">
+                Tu veux retirer un seul article ?{' '}
+                <a target="_blank" rel="noopener noreferrer" style={{ color: C.ink, fontWeight: 700 }}
+                  href={lienWhatsApp(WHATSAPP_SERVICE, `Bonjour, je voudrais retirer un article de ma commande ${referenceCommande(commande.numero)}.`)}>
+                  Écris-nous sur WhatsApp
+                </a>.
+              </p>
+            )}
           </div>
         </div>
       </main>
@@ -362,6 +376,7 @@ const css = `
   .sv-btn-annuler { background: ${C.white}; border: 1.5px solid #e9c9c4; color: ${C.clay}; }
   .sv-btn-annuler:hover { background: #fbf0ee; }
   .sv-btn-annuler:disabled { opacity: 0.6; cursor: wait; }
+  .sv-estimee { font-size: 15px; margin: 12px 0 0; opacity: 0.9; }
   .sv-aide { font-size: 14px; color: ${C.inkSoft}; text-align: center; margin: 12px 0 0; }
 
   @media (min-width: 820px) {

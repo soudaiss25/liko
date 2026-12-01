@@ -9,7 +9,12 @@ export async function generateMetadata({ params }) {
   const p = await produitPublic(id)
   if (!p) return { title: `Produit indisponible — ${NOM_BOUTIQUE}`, robots: { index: false } }
 
-  const description = (p.description || `${p.nom} à ${formatKMF(p.prix_detail)} KMF, livré sur les 3 îles des Comores. Paiement à la livraison.`).slice(0, 160)
+  // Avance par pièce (jamais plus que le prix de la pièce), comme sur la fiche
+  const avance = p.mode_paiement === 'avance' && Number(p.avance_unitaire) > 0
+    ? Math.round(Math.min(Number(p.avance_unitaire), Number(p.prix_detail)))
+    : 0
+  const paiement = avance > 0 ? `Avance : ${formatKMF(avance)} KMF par pièce, reste à la livraison.` : 'Paiement à la livraison.'
+  const description = (p.description || `${p.nom} à ${formatKMF(p.prix_detail)} KMF, livré sur les 3 îles des Comores. ${paiement}`).slice(0, 160)
   const image = Array.isArray(p.images) && p.images[0] ? p.images[0] : null
   return {
     title: `${p.nom} — ${NOM_BOUTIQUE}`,
