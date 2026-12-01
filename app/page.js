@@ -91,7 +91,7 @@ export default function Catalogue() {
         <section className="promo" aria-label="Arrivage">
           <p className="promo-kicker">Arrivage de Chine</p>
           <h1 className="promo-title">Produits venus de Chine, livrés aux Comores.</h1>
-          <p className="promo-sub">Tu paies à la réception.</p>
+          <p className="promo-sub">Tu paies le reste à la réception.</p>
           <button className="promo-cta" onClick={allerAuxProduits}>Voir les produits</button>
         </section>
 
@@ -158,7 +158,7 @@ export default function Catalogue() {
           </div>
           <div className="trust-item">
             <Icone icone={Banknote} taille={24} />
-            <div><b>Paiement à la livraison</b><small>Rien à payer en ligne</small></div>
+            <div><b>Paiement à la réception</b><small>Une avance est demandée pour certains produits : c&apos;est indiqué sur la fiche</small></div>
           </div>
           <div className="trust-item">
             <Icone icone={Clock} taille={24} />

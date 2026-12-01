@@ -369,7 +369,7 @@ export default function FicheProduit() {
             {/* Réassurance */}
             <div className="mini-trust">
               <div><Icone icone={Truck} /> <span><b>Livraison</b> Grande Comore, Anjouan, Mohéli</span></div>
-              <div><Icone icone={Banknote} /> <span><b>Paiement à la livraison</b></span></div>
+              <div><Icone icone={Banknote} /> <span><b>{avancePiece > 0 ? `Avance : ${formatKMF(avancePiece)} KMF par pièce, reste à la livraison` : 'Paiement à la livraison'}</b></span></div>
               <div><Icone icone={RotateCcw} /> <span><b>Retours</b> <Link href="/retours" className="trust-lien">Voir la politique de retour</Link></span></div>
               <div><Icone icone={MessageCircle} /> <span><b>Une question ?</b> <a href={`https://wa.me/${WHATSAPP_CHIFFRES}?text=${encodeURIComponent(`Bonjour, j'ai une question sur : ${produit.nom}`)}`} className="trust-lien" target="_blank" rel="noopener noreferrer">Écris-nous sur WhatsApp</a></span></div>
             </div>

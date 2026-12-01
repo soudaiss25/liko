@@ -71,7 +71,7 @@ export default function Header({ search, onSearchChange }) {
         <div className="hd-topbar-inner">
           <span>Livraison sur les 3 îles</span>
           <span className="hd-dot">·</span>
-          <span>Paiement à la livraison</span>
+          <span>Paiement à la réception</span>
           {WHATSAPP_SERVICE && (
             <>
               <span className="hd-dot">·</span>

@@ -266,7 +266,7 @@ export default function Panier() {
 
                 <div className="summary-trust">
                   <div><Icone icone={Truck} /> Livraison sur les 3 îles</div>
-                  <div><Icone icone={Banknote} /> Paiement à la livraison</div>
+                  <div><Icone icone={Banknote} /> {avance > 0 ? 'Avance pour certains produits, reste à la livraison' : 'Paiement à la livraison'}</div>
                 </div>
               </div>
             </div>

@@ -17,7 +17,7 @@ export const metadata = {
   openGraph: { siteName: NOM_BOUTIQUE, locale: "fr_FR", type: "website", images: [{ url: "/logo.png" }] },
   title: `${NOM_BOUTIQUE} — La marketplace des Comores`,
   description:
-    "Des produits venus de Chine, livrés sur les 3 îles des Comores. Payez à la livraison.",
+    "Des produits venus de Chine, livrés sur les 3 îles des Comores. Paiement à la réception.",
   icons: { icon: "/logo.png" },
 };
 
