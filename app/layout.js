@@ -2,6 +2,7 @@ import { Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { urlDuSite } from "@/lib/site";
 import { NOM_BOUTIQUE } from "@/lib/config"
+import { C } from "@/lib/theme"
 
 // Chargée UNE seule fois pour tout le site (pas de clignotement du texte)
 const jakarta = Plus_Jakarta_Sans({
@@ -23,7 +24,12 @@ export const metadata = {
 export default function RootLayout({ children }) {
   return (
     <html lang="fr" className={`${jakarta.variable} h-full antialiased`}>
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">
+        <div role="note" style={{ background: C.sand, color: C.inkDeep, fontSize: 13, textAlign: "center", padding: "6px 12px", borderBottom: `1px solid ${C.line}` }}>
+          Site en phase de test
+        </div>
+        {children}
+      </body>
     </html>
   );
 }

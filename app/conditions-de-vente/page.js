@@ -1,6 +1,6 @@
 /* Brouillon rédigé automatiquement : à faire valider avant la mise en ligne. */
 
-import PageLegale, { AFaire } from '@/components/legal/PageLegale'
+import PageLegale from '@/components/legal/PageLegale'
 import { DELAI_LIVRAISON, NOM_BOUTIQUE, WHATSAPP_CHIFFRES } from '@/lib/config'
 
 export const metadata = { title: `Conditions de vente — ${NOM_BOUTIQUE}` }
@@ -10,8 +10,7 @@ export default function ConditionsDeVente() {
     <PageLegale titre="Conditions de vente">
       <h2>1. Qui vend</h2>
       <p>
-        Les produits sont vendus par {NOM_BOUTIQUE}, exploité par <AFaire>nom de l&apos;entreprise et forme juridique</AFaire>,
-        <AFaire>adresse</AFaire>. Service client : WhatsApp au{' '}
+        Les produits sont vendus par {NOM_BOUTIQUE}, projet pilote en cours de création, Comores. Service client : WhatsApp au{' '}
         <a href={`https://wa.me/${WHATSAPP_CHIFFRES}`}>+269 379 76 74</a>.
       </p>
 
@@ -71,8 +70,8 @@ export default function ConditionsDeVente() {
 
       <h2>8. Réclamations et litiges</h2>
       <p>
-        Pour toute question ou réclamation, contacte-nous d&apos;abord sur WhatsApp. <AFaire>médiation, tribunal compétent et
-        droit applicable</AFaire>
+        Pour toute question ou réclamation, contacte-nous d&apos;abord sur WhatsApp. En l&apos;absence d&apos;accord sur WhatsApp, nous rechercherons une solution amiable.
+        À défaut, le litige relèvera des tribunaux compétents des Comores.
       </p>
     </PageLegale>
   )

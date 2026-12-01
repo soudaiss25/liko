@@ -25,7 +25,6 @@ export default function PageLegale({ titre, children, brouillon = true }) {
         {brouillon && (
           <p className="pl-brouillon">
             Version provisoire : ce texte doit être relu et validé avant la mise en ligne.
-            Les passages <AFaire>à remplir</AFaire> sont des informations que le site ne connaît pas.
           </p>
         )}
         {children}
