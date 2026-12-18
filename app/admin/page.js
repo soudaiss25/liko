@@ -110,8 +110,10 @@ export default function Admin() {
 
     const { error } = await supabase.from('produits').delete().eq('id', p.id)
     if (error) {
-      // Cas fréquent : le produit apparaît dans une commande → la base refuse
-      window.alert('Suppression impossible : ' + error.message + '\n\nAstuce : tu peux plutôt le masquer.')
+      // 23503 = le produit figure dans une commande (clé étrangère) → la base refuse
+      window.alert(error.code === '23503'
+        ? 'Ce produit ne peut pas être supprimé, car il figure dans des commandes. Clique plutôt sur « Masquer » : il disparaîtra du site sans effacer l’historique.'
+        : 'La suppression a échoué. Réessaie, ou masque le produit.')
       return
     }
     await supprimerPhotosProduit(supabase, p.images || [])
