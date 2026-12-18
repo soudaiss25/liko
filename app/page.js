@@ -10,12 +10,12 @@ import BarreNavMobile from '@/components/BarreNavMobile'
 import Icone from '@/components/ui/Icone'
 import EtatVide, { EtatErreur } from '@/components/ui/EtatVide'
 import { Squelette } from '@/components/ui/Squelette'
-import { normaliserTexte } from '@/lib/produit'
+import { normaliserTexte, CATEGORIES as CATEGORIES_PRODUIT, sousCategoriesDe } from '@/lib/produit'
 import { DELAI_LIVRAISON } from '@/lib/config'
 import { C } from '@/lib/theme'
 import { useAuMontage } from '@/lib/hooks'
 
-const CATEGORIES = ['Tout', 'Vêtements', 'Chaussures', 'Beauté', 'Accessoires', 'Maison', 'Tech']
+const CATEGORIES = ['Tout', ...CATEGORIES_PRODUIT]
 
 export default function Catalogue() {
   const supabase = createClient()
@@ -26,6 +26,7 @@ export default function Catalogue() {
   const [erreur, setErreur] = useState(false)
 
   const [categorie, setCategorie] = useState('Tout')
+  const [sousCategorie, setSousCategorie] = useState('Tout')
   const [recherche, setRecherche] = useState('')
 
   useEffect(() => {
@@ -42,7 +43,7 @@ export default function Catalogue() {
     const { data, error } = await supabase
       .from('produits')
       // Colonnes listées une à une : le prix d'achat ne doit JAMAIS arriver chez le visiteur
-      .select('id, nom, description, categorie, origine, prix_detail, prix_gros, qte_min_gros, mode_paiement, avance_unitaire, images, created_at')
+      .select('id, nom, description, categorie, sous_categorie, origine, prix_detail, prix_gros, qte_min_gros, mode_paiement, avance_unitaire, images, created_at')
       .eq('actif', true)
       .order('created_at', { ascending: false })
     if (!error && data) setProduits(data)
@@ -57,14 +58,18 @@ export default function Catalogue() {
   const produitsFiltres = produits.filter((p) => {
     const matchCat = categorie === 'Tout' || p.categorie === categorie
     const matchRecherche = !q || normaliserTexte(`${p.nom} ${p.description || ''}`).includes(q)
-    return matchCat && matchRecherche
+    const matchSous = sousCategorie === 'Tout' || p.sous_categorie === sousCategorie
+    return matchCat && matchSous && matchRecherche
   })
+
+  const sousCategories = sousCategoriesDe(categorie)
+  const choisirCategorie = (cat) => { setCategorie(cat); setSousCategorie('Tout') }
 
   /* Le bouton du bandeau descend jusqu'aux produits */
   const allerAuxProduits = () =>
     document.getElementById('produits')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 
-  const reinitialiser = () => { setRecherche(''); setCategorie('Tout') }
+  const reinitialiser = () => { setRecherche(''); setCategorie('Tout'); setSousCategorie('Tout') }
 
   return (
     <div className="app">
@@ -76,13 +81,24 @@ export default function Catalogue() {
       <nav className="catrail" aria-label="Catégories">
         <div className="catrail-inner">
           {CATEGORIES.map((cat) => (
-            <button key={cat} onClick={() => setCategorie(cat)}
+            <button key={cat} onClick={() => choisirCategorie(cat)}
               aria-pressed={categorie === cat}
               className={`catchip ${categorie === cat ? 'catchip-on' : ''}`}>
               {cat}
             </button>
           ))}
         </div>
+        {sousCategories.length > 0 && (
+          <div className="catrail-inner catrail-sous" role="group" aria-label={`Type : ${categorie}`}>
+            {['Tout', ...sousCategories].map((s) => (
+              <button key={s} onClick={() => setSousCategorie(s)}
+                aria-pressed={sousCategorie === s}
+                className={`catchip catchip-sous ${sousCategorie === s ? 'catchip-on' : ''}`}>
+                {s}
+              </button>
+            ))}
+          </div>
+        )}
       </nav>
 
       <main className="wrap">
@@ -106,7 +122,7 @@ export default function Catalogue() {
         {/* ════════ EN-TÊTE SECTION ════════ */}
         <div className="section-head" id="produits">
           <h2 className="section-title">
-            {recherche ? `Résultats pour « ${recherche} »` : categorie === 'Tout' ? 'Tous les produits' : categorie}
+            {recherche ? `Résultats pour « ${recherche} »` : categorie === 'Tout' ? 'Tous les produits' : sousCategorie !== 'Tout' ? `${categorie} · ${sousCategorie}` : categorie}
           </h2>
           {!chargement && !erreur && (
             <span className="section-count">
@@ -138,7 +154,7 @@ export default function Catalogue() {
           <EtatVide
             icone={Search}
             texte={produits.length === 0 ? 'Aucun produit en ligne pour le moment.' : 'Aucun produit ne correspond à ta recherche.'}
-            action={(recherche || categorie !== 'Tout') ? { label: 'Voir tous les produits', onClick: reinitialiser } : undefined}
+            action={(recherche || categorie !== 'Tout' || sousCategorie !== 'Tout') ? { label: 'Voir tous les produits', onClick: reinitialiser } : undefined}
           />
         ) : (
           <div className="grid">
@@ -200,6 +216,8 @@ const css = `
   }
   .catchip:hover { color: ${C.inkDeep}; }
   .catchip-on { color: ${C.ink}; border-bottom-color: ${C.ink}; font-weight: 700; }
+  .catrail-sous { border-top: 1px solid ${C.line}; }
+  .catchip-sous { min-height: 40px; font-size: 13px; padding: 0 10px; }
 
   /* ════ CONTENU ════ */
   .wrap { max-width: 1280px; margin: 0 auto; padding: 16px; }

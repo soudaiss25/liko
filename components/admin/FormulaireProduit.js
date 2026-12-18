@@ -20,7 +20,7 @@ import { createClient } from '@/lib/supabase-browser'
 import Icone from '@/components/ui/Icone'
 import { envoyerPhotoProduit } from '@/lib/photos'
 import VariantesProduit from '@/components/admin/VariantesProduit'
-import { CATEGORIES, ORIGINES, formatKMF, prixPieceEnLot } from '@/lib/produit'
+import { CATEGORIES, ORIGINES, sousCategoriesDe, formatKMF, prixPieceEnLot } from '@/lib/produit'
 
 import { C } from '@/lib/theme'
 const MAX_PHOTOS = 5
@@ -29,7 +29,7 @@ const MAX_PHOTOS = 5
 function versFormulaire(p) {
   if (!p) {
     return {
-      nom: '', description: '', categorie: CATEGORIES[0], origine: ORIGINES[0],
+      nom: '', description: '', categorie: CATEGORIES[0], sous_categorie: '', origine: ORIGINES[0],
       prix_detail: '', avecGros: false, prix_piece_lot: '', qte_min_gros: '',
       prix_achat: '', actif: true, images: [],
       mode_paiement: 'livraison', avance_unitaire: '',
@@ -39,6 +39,7 @@ function versFormulaire(p) {
     nom: p.nom || '',
     description: p.description || '',
     categorie: p.categorie || CATEGORIES[0],
+    sous_categorie: p.sous_categorie || '',
     origine: p.origine || ORIGINES[0],
     prix_detail: p.prix_detail ?? '',
     avecGros: !!p.prix_gros,
@@ -137,6 +138,7 @@ export default function FormulaireProduit({ produit, onAnnuler, onEnregistre }) 
       nom: form.nom.trim(),
       description: form.description.trim() || null,
       categorie: form.categorie,
+      sous_categorie: form.sous_categorie || null,
       origine: form.origine,
       prix_detail: prixUnite,
       prix_gros: form.avecGros ? totalLot : null,       // TOTAL du lot en base
@@ -231,9 +233,19 @@ export default function FormulaireProduit({ produit, onAnnuler, onEnregistre }) 
           <div className="field">
             <label className="label" htmlFor="categorie">Catégorie</label>
             <select id="categorie" className="input" value={form.categorie}
-              onChange={(e) => setForm({ ...form, categorie: e.target.value })}>
+              onChange={(e) => setForm({ ...form, categorie: e.target.value, sous_categorie: '' })}>
               {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
+            {sousCategoriesDe(form.categorie).length > 0 && (
+              <>
+                <label className="label" htmlFor="sous_categorie" style={{ marginTop: 10 }}>Type</label>
+                <select id="sous_categorie" className="input" value={form.sous_categorie}
+                  onChange={(e) => setForm({ ...form, sous_categorie: e.target.value })}>
+                  <option value="">— Non précisé —</option>
+                  {sousCategoriesDe(form.categorie).map((s) => <option key={s} value={s}>{s}</option>)}
+                </select>
+              </>
+            )}
           </div>
           <div className="field">
             <label className="label" htmlFor="origine">Origine</label>

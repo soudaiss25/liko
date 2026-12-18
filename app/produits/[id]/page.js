@@ -53,7 +53,7 @@ export default function FicheProduit() {
       setChargement(true)
       const { data: p } = await supabase.from('produits')
         // Colonnes listées une à une : jamais de prix d'achat côté visiteur
-        .select('id, nom, description, categorie, origine, prix_detail, prix_gros, qte_min_gros, mode_paiement, avance_unitaire, actif, images')
+        .select('id, nom, description, categorie, sous_categorie, origine, prix_detail, prix_gros, qte_min_gros, mode_paiement, avance_unitaire, actif, images')
         .eq('id', id)
         .single()
       setProduit(p)
@@ -185,7 +185,7 @@ export default function FicheProduit() {
           <p className="bandeau-masque" role="status">Produit masqué : invisible pour les clients.</p>
         )}
         <nav className="breadcrumb" aria-label="Fil d'Ariane">
-          <Link href="/">Accueil</Link> <span>/</span> <span>{produit.categorie}</span> <span>/</span>
+          <Link href="/">Accueil</Link> <span>/</span> <span>{produit.sous_categorie ? `${produit.categorie} · ${produit.sous_categorie}` : produit.categorie}</span> <span>/</span>
           <span className="breadcrumb-current">{produit.nom}</span>
         </nav>
 

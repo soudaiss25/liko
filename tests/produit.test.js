@@ -84,3 +84,16 @@ describe('Libellé d\u2019une variante', () => {
     expect(libelleVariante(null)).toBe('')
   })
 })
+
+import { sousCategoriesDe, CATEGORIES } from '@/lib/produit'
+
+describe('sousCategoriesDe', () => {
+  it('Véhicules a 4 sous-catégories', () => {
+    expect(sousCategoriesDe('Véhicules')).toEqual(['Voiture', 'Moto', 'Scooter', 'Pièces et accessoires'])
+    expect(CATEGORIES).toContain('Véhicules')
+  })
+  it('une catégorie sans sous-catégorie renvoie une liste vide', () => {
+    expect(sousCategoriesDe('Vêtements')).toEqual([])
+    expect(sousCategoriesDe(undefined)).toEqual([])
+  })
+})

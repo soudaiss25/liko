@@ -11,7 +11,7 @@
      <ProduitImage produit={p} emojiSize={120} />    → icône plus grande (la taille sert de repère)
 */
 
-import { Shirt, Footprints, Sparkles, ShoppingBag, House, Smartphone, Package } from 'lucide-react'
+import { Shirt, Footprints, Sparkles, ShoppingBag, House, Smartphone, Car, Package } from 'lucide-react'
 import Icone from '@/components/ui/Icone'
 import { photoPrincipale } from '@/lib/produit'
 import { C } from '@/lib/theme'
@@ -23,6 +23,7 @@ const ICONE_CATEGORIE = {
   'Accessoires': ShoppingBag,
   'Maison': House,
   'Tech': Smartphone,
+  'Véhicules': Car,
 }
 
 export default function ProduitImage({ produit, src, alt, emojiSize = 48, eager = false }) {
