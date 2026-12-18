@@ -25,7 +25,8 @@ import {
   ILES, INDICATIFS, referenceCommande, lienSuivi, lienWhatsApp,
   memoriserSuivi, messageErreurCommande,
 } from '@/lib/commandes'
-import { DELAI_LIVRAISON, NOM_BOUTIQUE } from '@/lib/config'
+import { DELAI_LIVRAISON, NOM_BOUTIQUE, WHATSAPP_SERVICE } from '@/lib/config'
+import { telephoneLisible, texteLivraisonEstimee } from '@/lib/livraison'
 import { avanceEstimee } from '@/lib/avance'
 import InstructionsAvance from '@/components/commande/InstructionsAvance'
 
@@ -183,7 +184,7 @@ export default function PageCommande() {
 
     viderPanier()
     memoriserSuivi(data.code_suivi)
-    setConfirmation({ ...data, telephone: telephoneComplet(form.indicatif, form.numero), prenom: form.prenom.trim() })
+    setConfirmation({ ...data, telephone: telephoneComplet(form.indicatif, form.numero), prenom: form.prenom.trim(), dateCommande: new Date().toISOString() })
     window.scrollTo({ top: 0 })
   }
 
@@ -218,9 +219,10 @@ export default function PageCommande() {
             <h2>La suite</h2>
             <p>
               {Number(confirmation.montant_avance_requis) > 0
-                ? <>Paie ton avance (voir ci-dessous). Nous t&apos;appelons ensuite au <b>{confirmation.telephone}</b> pour confirmer ta commande : elle ne peut être confirmée qu&apos;une fois l&apos;avance reçue.</>
-                : <>Nous t&apos;appelons au <b>{confirmation.telephone}</b> pour confirmer ta commande. Rien n&apos;est acheté avant cet appel.</>}
+                ? <>Paie ton avance (voir ci-dessous). Nous t&apos;appelons ensuite au <b>{telephoneLisible(confirmation.telephone)}</b> pour confirmer ta commande : elle ne peut être confirmée qu&apos;une fois l&apos;avance reçue. Garde ton téléphone près de toi.</>
+                : <>Nous t&apos;appelons au <b>{telephoneLisible(confirmation.telephone)}</b> pour confirmer ta commande. Garde ton téléphone près de toi. Rien n&apos;est acheté avant cet appel.</>}
             </p>
+            <p className="cm-aide">{texteLivraisonEstimee(confirmation.dateCommande)}</p>
           </div>
 
           {Number(confirmation.montant_avance_requis) > 0 && (
@@ -286,7 +288,7 @@ export default function PageCommande() {
               ) : (
                 <span>
                   {l.mode === 'lot'
-                    ? `${l.quantite} lot${l.quantite > 1 ? 's' : ''} de ${l.produit.qte_min_gros}`
+                    ? `${l.quantite} × ${l.produit.qte_min_gros} pièces`
                     : `Quantité : ${l.quantite}`}
                 </span>
               )}
@@ -370,7 +372,7 @@ export default function PageCommande() {
               </div>
             </Champ>
 
-            <Champ id="email" label="E-mail" optionnel erreur={erreurs.email} aide="Pour recevoir le suivi de ta commande par e-mail.">
+            <Champ id="email" label="E-mail" optionnel erreur={erreurs.email} aide="Facultatif.">
               <input id="champ-email" className="cm-input" aria-describedby={erreurs.email ? 'champ-email-erreur' : 'champ-email-aide'} type="email" inputMode="email" autoComplete="email"
                 value={form.email} onChange={(e) => changer('email', e.target.value)} aria-invalid={!!erreurs.email} />
             </Champ>
@@ -379,6 +381,12 @@ export default function PageCommande() {
           {/* ── 2. Livraison ── */}
           <section className="cm-bloc" aria-labelledby="t-livraison">
             <h2 id="t-livraison">Livraison</h2>
+            {form.indicatif !== '+269' && (
+              <p className="cm-aide" role="note">
+                Tu commandes pour un proche aux Comores ? Indique son île : il paiera le reste à la livraison.
+                Pour payer l&apos;avance depuis l&apos;étranger, <a href={lienWhatsApp(WHATSAPP_SERVICE, 'Bonjour, je commande depuis l\'étranger et je voudrais payer l\'avance.')} target="_blank" rel="noopener noreferrer">écris-nous sur WhatsApp</a>.
+              </p>
+            )}
 
             <fieldset className="cm-iles" aria-describedby={erreurs.ile ? 'err-ile' : undefined}>
               <legend className="cm-label">Île</legend>
@@ -435,8 +443,9 @@ export default function PageCommande() {
               <label className="cm-comprendre">
                 <input type="checkbox" checked={compris} onChange={(e) => setCompris(e.target.checked)} />
                 <span>
-                  J&apos;ai compris : l&apos;avance n&apos;est plus remboursable dès que notre équipe a acheté le produit.
-                  Avant cela, elle est remboursable si j&apos;annule.
+                  J&apos;ai compris : tant que {NOM_BOUTIQUE} n&apos;a pas acheté mon produit auprès du fournisseur, mon avance est
+                  remboursable si j&apos;annule. Une fois le produit acheté, l&apos;avance ne peut plus être rendue.
+                  Nous t&apos;appelons toujours avant d&apos;acheter.
                 </span>
               </label>
             )}

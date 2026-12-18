@@ -12,7 +12,7 @@ import EtatVide from '@/components/ui/EtatVide'
 import { Squelette } from '@/components/ui/Squelette'
 import { Heart, Check, Minus, Plus, Truck, Banknote, PackageX, RotateCcw, MessageCircle } from 'lucide-react'
 import { ajouterAuPanier } from '@/lib/cart'
-import { formatKMF } from '@/lib/produit'
+import { formatKMF, phraseQuantiteGroupee } from '@/lib/produit'
 import { WHATSAPP_CHIFFRES } from '@/lib/config'
 import { C } from '@/lib/theme'
 import Link from 'next/link'
@@ -202,7 +202,6 @@ export default function FicheProduit() {
                 emojiSize={120}
                 eager
               />
-              {produit.prix_gros && <span className="visual-badge">Prix de gros</span>}
             </div>
 
             {/* Les miniatures n'apparaissent que s'il y a plusieurs photos */}
@@ -235,7 +234,7 @@ export default function FicheProduit() {
                     {formatKMF(prixLot)}
                     <span className="info-currency"> KMF</span>
                   </span>
-                  <span className="info-gros-active">le lot de {tailleLot}</span>
+                  <span className="info-gros-active">les {tailleLot} pièces</span>
                 </>
               ) : (
                 <span className="info-price">
@@ -250,9 +249,7 @@ export default function FicheProduit() {
               </p>
             )}
             {produit.prix_gros && (
-              <p className="price-note">
-                Aussi disponible en lot de {tailleLot} pièces, soit {formatKMF(prixParPieceEnLot)} KMF la pièce.
-              </p>
+              <p className="price-note">{phraseQuantiteGroupee(produit)}</p>
             )}
 
             {produit.description && (
@@ -297,15 +294,15 @@ export default function FicheProduit() {
 
             {produit.prix_gros ? (
               <div className="option-block">
-                <div className="option-label">Comment veux-tu l&apos;acheter ?</div>
+                <div className="option-label">Combien de pièces d&apos;un coup ?</div>
                 <div className="mode-row">
                   <button
                     onClick={() => changerMode('unite')}
                     aria-pressed={mode === 'unite'}
                     className={`mode-card ${mode === 'unite' ? 'mode-card-on' : ''}`}
                   >
-                    <span className="mode-card-name">À l&apos;unité</span>
-                    <span className="mode-card-desc">1 pièce</span>
+                    <span className="mode-card-name">Une pièce</span>
+                    <span className="mode-card-desc">Au prix normal</span>
                     <span className="mode-card-price">{formatKMF(produit.prix_detail)} KMF</span>
                   </button>
                   <button
@@ -313,15 +310,15 @@ export default function FicheProduit() {
                     aria-pressed={mode === 'lot'}
                     className={`mode-card ${mode === 'lot' ? 'mode-card-on' : ''}`}
                   >
-                    <span className="mode-card-name">Par lot</span>
-                    <span className="mode-card-desc">Lot de {tailleLot} pièces · {formatKMF(prixParPieceEnLot)} KMF/pièce</span>
-                    <span className="mode-card-price">{formatKMF(prixLot)} KMF <i>le lot</i></span>
+                    <span className="mode-card-name">{tailleLot} pièces d&apos;un coup</span>
+                    <span className="mode-card-desc">{formatKMF(prixParPieceEnLot)} KMF la pièce</span>
+                    <span className="mode-card-price">{formatKMF(prixLot)} KMF <i>en tout</i></span>
                   </button>
                 </div>
 
                 <div className="option-block" style={{ marginTop: '16px' }}>
                   <div className="option-label">
-                    {mode === 'lot' ? `Combien de lots de ${tailleLot} ?` : 'Combien de pièces ?'}
+                    {mode === 'lot' ? `Combien de fois ${tailleLot} pièces ?` : 'Combien de pièces ?'}
                   </div>
                   <div className="qty-row">
                     <button onClick={() => setQuantite((q) => Math.max(1, q - 1))} className="qty-btn" aria-label="Diminuer la quantité"><Icone icone={Minus} /></button>
@@ -364,7 +361,7 @@ export default function FicheProduit() {
               {raisonBloquee && <p className="add-raison" role="status">{raisonBloquee}</p>}
               {!user && (
                 <p className="guest-note">
-                  Tu peux commander sans compte : la connexion est demandée seulement pour valider ta commande.
+                  Pas besoin de compte : tu commandes avec ton prénom et ton téléphone.
                 </p>
               )}
             </div>
@@ -372,7 +369,7 @@ export default function FicheProduit() {
             {/* Réassurance */}
             <div className="mini-trust">
               <div><Icone icone={Truck} /> <span><b>Livraison</b> Grande Comore, Anjouan, Mohéli</span></div>
-              <div><Icone icone={Banknote} /> <span><b>Paiement à la livraison</b></span></div>
+              <div><Icone icone={Banknote} /> <span><b>{avancePiece > 0 ? `Avance : ${formatKMF(avancePiece)} KMF par pièce, reste à la livraison` : 'Paiement à la livraison'}</b></span></div>
               <div><Icone icone={RotateCcw} /> <span><b>Retours</b> <Link href="/retours" className="trust-lien">Voir la politique de retour</Link></span></div>
               <div><Icone icone={MessageCircle} /> <span><b>Une question ?</b> <a href={`https://wa.me/${WHATSAPP_CHIFFRES}?text=${encodeURIComponent(`Bonjour, j'ai une question sur : ${produit.nom}`)}`} className="trust-lien" target="_blank" rel="noopener noreferrer">Écris-nous sur WhatsApp</a></span></div>
             </div>

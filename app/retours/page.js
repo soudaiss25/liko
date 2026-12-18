@@ -1,6 +1,6 @@
 /* Brouillon rédigé automatiquement : à faire valider avant la mise en ligne. */
 
-import PageLegale, { AFaire } from '@/components/legal/PageLegale'
+import PageLegale from '@/components/legal/PageLegale'
 import { WHATSAPP_CHIFFRES, NOM_BOUTIQUE } from '@/lib/config'
 
 export const metadata = { title: `Retours et remboursements — ${NOM_BOUTIQUE}` }
@@ -17,8 +17,8 @@ export default function Retours() {
 
       <h2>Ton avance en cas d&apos;annulation</h2>
       <ul>
-        <li>L&apos;avance des produits <b>pas encore achetés</b> (pas encore mis dans un envoi) t&apos;est remboursée.</li>
-        <li>L&apos;avance des produits <b>déjà achetés</b> est conservée : elle n&apos;est plus remboursable.</li>
+        <li>Tant que {NOM_BOUTIQUE} <b>n&apos;a pas acheté ton produit auprès du fournisseur</b>, ton avance est remboursable si tu annules.</li>
+        <li>Une fois le produit acheté, l&apos;avance <b>ne peut plus être rendue</b>. Nous t&apos;appelons toujours avant d&apos;acheter.</li>
         <li>
           Si nous retirons un produit de ta commande (par exemple parce qu&apos;il est indisponible chez le fournisseur), la part
           d&apos;avance correspondante t&apos;est rendue, sauf si ce produit était déjà acheté.
@@ -34,12 +34,14 @@ export default function Retours() {
 
       <h2>Retour ou échange d&apos;un produit reçu</h2>
       <p>
-        <AFaire>conditions de retour et d&apos;échange : délai pour signaler un problème, état du produit, qui paie le transport</AFaire>
+        Signale tout problème sur WhatsApp dans les 48 h après la livraison. Le produit doit être non porté, avec ses étiquettes.
+        Si l&apos;erreur vient de nous (mauvais article, produit abîmé), le transport est à notre charge ; sinon, il est à ta charge.
       </p>
 
       <h2>Refus à la livraison</h2>
       <p>
-        Si tu refuses ta commande à la livraison, elle est marquée « livraison ratée ». <AFaire>sort de l&apos;avance et frais éventuels en cas de refus</AFaire>
+        Si tu refuses ta commande à la livraison, tu ne paies pas le reste. L&apos;avance éventuelle n&apos;est pas remboursée,
+        car le produit a déjà été acheté et expédié.
       </p>
 
       <h2>Nous contacter</h2>

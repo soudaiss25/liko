@@ -41,10 +41,14 @@ test('1. Un client commande et suit sa commande', async ({ page }) => {
   await page.getByRole('button', { name: /Confirmer ma commande/ }).click()
   await expect(page.getByRole('heading', { name: /ta commande est reçue/ })).toBeVisible({ timeout: 30_000 })
   await expect(page.getByRole('heading', { name: /Merci E2E/ })).toBeVisible()
+  await expect(page.getByText(/Garde ton téléphone près de toi/)).toBeVisible()
+  await expect(page.getByText(/Livraison estimée entre le .+ et le .+/)).toBeVisible()
 
   await page.getByRole('link', { name: 'Suivre ma commande' }).click()
   await page.waitForURL('**/suivi/**')
   await expect(page.getByText(/E2E/).first()).toBeVisible()
+  await expect(page.getByText(/Ma commande CMD-\d+/)).toBeVisible()
+  await expect(page.getByText(/Tu veux retirer un seul article/)).toBeVisible()
   await sansDebordement(page)
 })
 

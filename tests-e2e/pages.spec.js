@@ -7,7 +7,7 @@ import { test, expect, seConnecter, sansDebordement } from './fixtures'
 const TAILLES = [{ width: 360, height: 740 }, { width: 1280, height: 800 }]
 
 const PUBLIQUES = ['/', '/panier', '/commande', '/commandes', '/login', '/register',
-  '/conditions-de-vente', '/retours', '/mentions-legales', '/confidentialite']
+  '/a-propos', '/conditions-de-vente', '/retours', '/mentions-legales', '/confidentialite']
 
 const PAR_ROLE = [
   ['ADMIN', ['/admin']],

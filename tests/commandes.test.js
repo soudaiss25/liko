@@ -49,6 +49,19 @@ describe('Message WhatsApp adapté à l\u2019étape', () => {
   it('rappelle le montant à préparer quand le livreur part', () => {
     expect(messageWhatsAppClient({ ...base, statut: 'en_livraison' })).toMatch(/44\s000 KMF/)
   })
+  it('ne demande que le reste quand une avance a été payée', () => {
+    const m = messageWhatsAppClient({ ...base, statut: 'en_livraison', montant_avance_recu: 14000 })
+    expect(m).toMatch(/30\s000 KMF/)
+    expect(m).not.toMatch(/44\s000/)
+  })
+  it('dit que tout est payé quand l’avance couvre le total', () => {
+    const m = messageWhatsAppClient({ ...base, statut: 'en_livraison', montant_avance_recu: 44000 })
+    expect(m).toMatch(/déjà entièrement payée/)
+    expect(m).not.toMatch(/Prépare/)
+  })
+  it('ne descend jamais sous zéro', () => {
+    expect(messageWhatsAppClient({ ...base, statut: 'en_livraison', montant_avance_recu: 50000 })).toMatch(/déjà entièrement payée/)
+  })
   it('joint le lien de suivi', () => {
     expect(messageWhatsAppClient({ ...base, statut: 'expediee' })).toMatch(/\/suivi\/abc/)
   })

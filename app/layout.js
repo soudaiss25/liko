@@ -2,6 +2,7 @@ import { Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { urlDuSite } from "@/lib/site";
 import { NOM_BOUTIQUE } from "@/lib/config"
+import { C } from "@/lib/theme"
 
 // Chargée UNE seule fois pour tout le site (pas de clignotement du texte)
 const jakarta = Plus_Jakarta_Sans({
@@ -16,14 +17,19 @@ export const metadata = {
   openGraph: { siteName: NOM_BOUTIQUE, locale: "fr_FR", type: "website", images: [{ url: "/logo.png" }] },
   title: `${NOM_BOUTIQUE} — La marketplace des Comores`,
   description:
-    "Des produits venus de Chine, livrés sur les 3 îles des Comores. Payez à la livraison.",
+    "Des produits venus de Chine, livrés sur les 3 îles des Comores. Paiement à la réception.",
   icons: { icon: "/logo.png" },
 };
 
 export default function RootLayout({ children }) {
   return (
     <html lang="fr" className={`${jakarta.variable} h-full antialiased`}>
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">
+        <div role="note" style={{ background: C.sand, color: C.inkDeep, fontSize: 13, textAlign: "center", padding: "6px 12px", borderBottom: `1px solid ${C.line}` }}>
+          Site en phase de test
+        </div>
+        {children}
+      </body>
     </html>
   );
 }

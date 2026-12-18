@@ -41,7 +41,6 @@ export default function ProductCard({ produit: p, estFavori = false, onToggleFav
           le lien sur le nom mène au même endroit, inutile de l'avoir deux fois */}
       <a href={`/produits/${p.id}`} className="pc-img" tabIndex={-1} aria-hidden="true">
         <ProduitImage produit={p} emojiSize={56} />
-        {p.prix_gros && <span className="pc-badge">Prix de gros</span>}
       </a>
 
       {onToggleFavori && (
