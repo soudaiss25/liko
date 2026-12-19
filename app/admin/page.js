@@ -47,6 +47,7 @@ export default function Admin() {
   const [items, setItems] = useState([])
   const [chargementDonnees, setChargementDonnees] = useState(true)
   const [alerteDonnees, setAlerteDonnees] = useState('')
+  const [succes, setSucces] = useState('') // message après un enregistrement de produit
 
   /* ── Navigation ── */
   const [vue, setVue] = useState('dashboard') // 'dashboard' | 'commandes' | 'produits' | 'form' | 'collaborateurs'
@@ -97,7 +98,12 @@ export default function Admin() {
   const ouvrirAjout = () => { setProduitEdite(null); setVue('form') }
   const ouvrirEdition = (p) => { setProduitEdite(p); setVue('form') }
   const fermerFormulaire = () => setVue('produits')
-  const apresEnregistrement = () => { setVue('produits'); chargerDonnees() }
+  const apresEnregistrement = (texte) => {
+    setVue('produits')
+    setSucces(texte || 'Produit enregistré.')
+    window.scrollTo({ top: 0 })
+    chargerDonnees()
+  }
 
   /* ── Actions sur un produit ── */
   const toggleActif = async (p) => {
@@ -211,6 +217,12 @@ export default function Admin() {
 
       <main className="wrap">
         {alerteDonnees && <p role="alert" className="err">{alerteDonnees}</p>}
+        {succes && vue === 'produits' && (
+          <p role="status" className="admin-succes">
+            <span>{succes}</span>
+            <button onClick={() => setSucces('')} className="admin-succes-fermer" aria-label="Fermer le message">OK</button>
+          </p>
+        )}
 
         {vue === 'collaborateurs' ? (
           <Collaborateurs />
@@ -322,6 +334,12 @@ const css = `
     display: flex; align-items: flex-start; justify-content: space-between;
     gap: 12px; margin-bottom: 16px; flex-wrap: wrap;
   }
+  .admin-succes {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 16px;
+    background: #eaf5ef; border: 1px solid #bfdccd; color: #1f5a3c; border-radius: 8px; padding: 8px 8px 8px 16px;
+    font-size: 15px; font-weight: 700;
+  }
+  .admin-succes-fermer { min-height: 44px; min-width: 44px; background: none; border: none; cursor: pointer; font-family: inherit; font-weight: 800; color: inherit; }
   .page-title { font-size: 24px; font-weight: 800; color: ${C.inkDeep}; margin: 0; }
   .page-sub { font-size: 15px; color: ${C.inkSoft}; margin: 4px 0 0; }
 

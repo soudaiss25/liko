@@ -97,3 +97,64 @@ describe('sousCategoriesDe', () => {
     expect(sousCategoriesDe(undefined)).toEqual([])
   })
 })
+
+import {
+  combinaisonsVariantes, planVariantes, resumeCombinaisons, modeTailles, taillesProposees, titreTailles, codeCouleur,
+} from '@/lib/produit'
+
+describe('combinaisonsVariantes', () => {
+  it('croise les tailles et les couleurs (3 × 2 = 6)', () => {
+    const c = combinaisonsVariantes(['S', 'M', 'L'], ['Noir', 'Blanc'])
+    expect(c).toHaveLength(6)
+    expect(c).toContainEqual({ taille: 'M', couleur: 'Blanc' })
+  })
+  it('que des tailles ou que des couleurs : une ligne par valeur', () => {
+    expect(combinaisonsVariantes(['40', '41'], [])).toEqual([{ taille: '40', couleur: null }, { taille: '41', couleur: null }])
+    expect(combinaisonsVariantes([], ['Noir'])).toEqual([{ taille: null, couleur: 'Noir' }])
+  })
+  it('rien : aucune ligne ; doublons et vides ignorés', () => {
+    expect(combinaisonsVariantes([], [])).toEqual([])
+    expect(combinaisonsVariantes(['M', ' m ', ''], ['Noir', 'noir'])).toEqual([{ taille: 'M', couleur: 'Noir' }])
+  })
+})
+
+describe('planVariantes', () => {
+  const existantes = [
+    { id: '1', taille: 'S', couleur: 'Noir', disponible: true },
+    { id: '2', taille: 'M', couleur: 'Noir', disponible: false },
+    { id: '3', taille: 'L', couleur: 'Noir', disponible: true },
+  ]
+  it("n'ajoute que les combinaisons manquantes (sans tenir compte des majuscules) et retire les autres", () => {
+    const plan = planVariantes(existantes, combinaisonsVariantes(['s', 'M', 'XL'], ['NOIR']))
+    expect(plan.aAjouter).toEqual([{ taille: 'XL', couleur: 'NOIR' }])
+    expect(plan.aRetirer.map((v) => v.id)).toEqual(['3'])
+  })
+  it('une rupture faite à la main reste en rupture si les choix ne bougent pas', () => {
+    const initiales = { tailles: ['S', 'M', 'L'], couleurs: ['Noir'] }
+    const plan = planVariantes(existantes, combinaisonsVariantes(['S', 'M', 'L'], ['Noir']), initiales)
+    expect(plan.aReactiver).toEqual([])
+  })
+  it('re-choisir une taille retirée remet la combinaison en vente', () => {
+    const plan = planVariantes(existantes, combinaisonsVariantes(['S', 'M'], ['Noir']), { tailles: ['S', 'L'], couleurs: ['Noir'] })
+    expect(plan.aReactiver.map((v) => v.id)).toEqual(['2'])
+  })
+})
+
+describe('tailles par catégorie et résumé', () => {
+  it('Vêtements : 7 tailles ; Chaussures : pointures 35 à 46 ; Véhicules : aucune', () => {
+    expect(taillesProposees('Vêtements')).toEqual(['XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL'])
+    expect(taillesProposees('Chaussures')[0]).toBe('35')
+    expect(taillesProposees('Chaussures').at(-1)).toBe('46')
+    expect(modeTailles('Véhicules')).toBe('aucune')
+    expect(modeTailles('Maison')).toBe('libre')
+    expect(titreTailles('Chaussures')).toBe('Pointures disponibles')
+  })
+  it('phrase de résumé', () => {
+    expect(resumeCombinaisons(['S', 'M', 'L'], ['Noir', 'Blanc'])).toBe('6 combinaisons seront proposées aux clients : S, M, L en Noir et Blanc.')
+    expect(resumeCombinaisons([], [])).toBe('Aucune taille ni couleur : le client commandera le produit tel quel.')
+  })
+  it('code couleur sans tenir compte des majuscules, null pour une couleur inconnue', () => {
+    expect(codeCouleur('noir')).toBe('#1A1A1A')
+    expect(codeCouleur('Violet')).toBeNull()
+  })
+})

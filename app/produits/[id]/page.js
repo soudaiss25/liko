@@ -12,7 +12,8 @@ import EtatVide from '@/components/ui/EtatVide'
 import { Squelette } from '@/components/ui/Squelette'
 import { Heart, Check, Minus, Plus, Truck, Banknote, PackageX, RotateCcw, MessageCircle } from 'lucide-react'
 import { ajouterAuPanier } from '@/lib/cart'
-import { formatKMF, phraseQuantiteGroupee } from '@/lib/produit'
+import Pastille, { CssPastille } from '@/components/ui/Pastille'
+import { formatKMF, phraseQuantiteGroupee, codeCouleur } from '@/lib/produit'
 import { WHATSAPP_CHIFFRES } from '@/lib/config'
 import { C } from '@/lib/theme'
 import Link from 'next/link'
@@ -34,6 +35,7 @@ export default function FicheProduit() {
   const [quantite, setQuantite] = useState(1) // nb d'unités si mode 'unite', nb de lots si mode 'lot'
   const [favori, setFavori] = useState(false)
   const [ajoute, setAjoute] = useState(false)
+  const [tentative, setTentative] = useState(false) // le client a cliqué sur « Ajouter » sans avoir tout choisi
 
   useEffect(() => {
     const chargerUser = async () => {
@@ -96,15 +98,19 @@ export default function FicheProduit() {
 
   const masquePourClients = produit && produit.actif === false
   /* Pourquoi "Ajouter au panier" est désactivé (texte affiché sous le bouton) */
+  const motTaille = produit?.categorie === 'Chaussures' ? 'pointure' : 'taille'
   let raisonBloquee = ''
+  let raisonChoix = false // true = il manque un choix (on l'explique au clic au lieu de griser le bouton)
   if (masquePourClients) raisonBloquee = 'Produit masqué : ajout au panier désactivé.'
   else if (variantes.length > 0) {
-    if (aTailles && !tailleChoisie && aCouleurs && !couleurChoisie) raisonBloquee = 'Choisis une taille et une couleur.'
-    else if (aTailles && !tailleChoisie) raisonBloquee = 'Choisis une taille.'
+    if (aTailles && !tailleChoisie && aCouleurs && !couleurChoisie) raisonBloquee = `Choisis une ${motTaille} et une couleur.`
+    else if (aTailles && !tailleChoisie) raisonBloquee = `Choisis une ${motTaille}.`
     else if (aCouleurs && !couleurChoisie) raisonBloquee = 'Choisis une couleur.'
     else if (!varianteChoisie) raisonBloquee = 'Cette combinaison n\u2019existe pas.'
     else if (!varianteChoisie.disponible) raisonBloquee = 'Cette combinaison n\u2019est plus disponible.'
+    raisonChoix = !!raisonBloquee
   }
+  const choixManquant = tentative && raisonChoix
 
   // En base, prix_gros = prix TOTAL du lot
   const enGros = mode === 'lot' && produit?.prix_gros
@@ -130,7 +136,13 @@ export default function FicheProduit() {
   }
 
   const ajouterPanier = () => {
-    if (raisonBloquee) return
+    if (raisonBloquee) {
+      if (raisonChoix) {
+        setTentative(true)
+        document.getElementById('choix-variante')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      }
+      return
+    }
     ajouterAuPanier(produit.id, mode, quantite, varianteChoisie?.id || null)
     setAjoute(true)
     setTimeout(() => setAjoute(false), 1800)
@@ -176,6 +188,7 @@ export default function FicheProduit() {
   return (
     <div className="app">
       <style>{css}</style>
+      <CssPastille />
 
       <Header />
 
@@ -256,39 +269,36 @@ export default function FicheProduit() {
               <p className="info-desc">{produit.description}</p>
             )}
 
-            {/* Tailles */}
-            {tailles.length > 0 && (
-              <div className="option-block">
-                <div className="option-label">Taille</div>
-                <div className="option-row">
-                  {tailles.map((t) => (
-                    <button key={t} onClick={() => choisirTaille(t)}
-                      disabled={!tailleDispo(t)}
-                      aria-pressed={tailleChoisie === t}
-                      title={tailleDispo(t) ? undefined : 'Indisponible'}
-                      className={`option-btn ${tailleChoisie === t ? 'option-on' : ''}`}>
-                      {t}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
+            {/* Tailles et couleurs : mêmes pastilles que dans l'admin */}
+            {variantes.length > 0 && (
+              <div id="choix-variante" className={`choix-variante ${choixManquant ? 'choix-variante-manque' : ''}`}>
+                {tailles.length > 0 && (
+                  <div className="option-block">
+                    <div className="option-label" id="label-taille">{produit.categorie === 'Chaussures' ? 'Pointure' : 'Taille'}</div>
+                    <div className="pastille-row" role="group" aria-labelledby="label-taille">
+                      {tailles.map((t) => (
+                        <Pastille key={t} label={t} choisie={tailleChoisie === t}
+                          disabled={!tailleDispo(t)} titre={tailleDispo(t) ? undefined : 'Indisponible'}
+                          onClick={() => choisirTaille(t)} />
+                      ))}
+                    </div>
+                  </div>
+                )}
 
-            {/* Couleurs */}
-            {couleurs.length > 0 && (
-              <div className="option-block">
-                <div className="option-label">Couleur</div>
-                <div className="option-row">
-                  {couleurs.map((c) => (
-                    <button key={c} onClick={() => choisirCouleur(c)}
-                      disabled={!couleurDispo(c)}
-                      aria-pressed={couleurChoisie === c}
-                      title={couleurDispo(c) ? undefined : 'Indisponible'}
-                      className={`option-btn ${couleurChoisie === c ? 'option-on' : ''}`}>
-                      {c}
-                    </button>
-                  ))}
-                </div>
+                {couleurs.length > 0 && (
+                  <div className="option-block">
+                    <div className="option-label" id="label-couleur">Couleur</div>
+                    <div className="pastille-row" role="group" aria-labelledby="label-couleur">
+                      {couleurs.map((c) => (
+                        <Pastille key={c} label={c} choisie={couleurChoisie === c} couleur={codeCouleur(c) || 'autre'}
+                          disabled={!couleurDispo(c)} titre={couleurDispo(c) ? undefined : 'Indisponible'}
+                          onClick={() => choisirCouleur(c)} />
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {choixManquant && <p className="add-raison" role="alert">{raisonBloquee}</p>}
               </div>
             )}
 
@@ -354,11 +364,11 @@ export default function FicheProduit() {
                   aria-pressed={favori} aria-label={favori ? 'Retirer des favoris' : 'Ajouter aux favoris'}>
                   <Icone icone={Heart} taille={24} fill={favori ? C.clay : 'none'} color={favori ? C.clay : C.inkDeep} />
                 </button>
-                <button onClick={ajouterPanier} disabled={!!raisonBloquee} className={`add-btn ${ajoute ? 'add-btn-done' : ''}`}>
+                <button onClick={ajouterPanier} disabled={masquePourClients} className={`add-btn ${ajoute ? 'add-btn-done' : ''}`}>
                   {ajoute ? <><Icone icone={Check} /> Ajouté au panier</> : 'Ajouter au panier'}
                 </button>
               </div>
-              {raisonBloquee && <p className="add-raison" role="status">{raisonBloquee}</p>}
+              {masquePourClients && <p className="add-raison" role="status">{raisonBloquee}</p>}
               {!user && (
                 <p className="guest-note">
                   Pas besoin de compte : tu commandes avec ton prénom et ton téléphone.
@@ -444,16 +454,8 @@ const css = `
 
   .option-block { margin-bottom: 24px; }
   .option-label { font-size: 15px; font-weight: 700; color: ${C.inkDeep}; margin-bottom: 8px; }
-  .option-row { display: flex; gap: 8px; flex-wrap: wrap; }
-  .option-btn {
-    min-height: 44px; min-width: 44px; padding: 0 16px; border-radius: 8px; font-size: 15px; font-weight: 600;
-    background: ${C.white}; border: 1.5px solid ${C.line}; color: ${C.inkDeep}; cursor: pointer; font-family: inherit;
-  }
-  .option-btn:hover { border-color: ${C.inkSoft}; }
-  .option-on { border-color: ${C.ink}; background: ${C.ink}; color: ${C.white}; }
-  /* Combinaison indisponible : visible, barrée, non cliquable */
-  .option-btn:disabled { color: ${C.inkSoft}; background: ${C.bgGrey}; text-decoration: line-through; cursor: not-allowed; border-style: dashed; }
-  .option-btn:disabled:hover { border-color: ${C.line}; }
+  .choix-variante { border-radius: 10px; }
+  .choix-variante-manque { outline: 2px solid ${C.clay}; outline-offset: 8px; }
   .add-btn:disabled { background: ${C.line}; color: ${C.inkSoft}; cursor: not-allowed; }
   .add-btn:disabled:hover { background: ${C.line}; }
   .add-raison { font-size: 14px; color: ${C.clay}; font-weight: 600; margin: 12px 0 0; line-height: 1.4; }

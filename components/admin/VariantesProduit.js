@@ -1,7 +1,8 @@
 'use client'
 
 /* ─────────── components/admin/VariantesProduit.js ───────────
-   Bloc "Tailles et couleurs" du formulaire produit (facultatif).
+   Réglage fin des combinaisons d'un produit : mettre une combinaison précise en rupture ("M Noir").
+   Les combinaisons sont créées par les pastilles du formulaire (ChoixVariantes) ; ici on ne fait que les régler.
 
    Une ligne = une combinaison taille + couleur, "disponible" ou non. Chaque action est
    enregistrée tout de suite (pas besoin du bouton « Enregistrer » du produit).
@@ -12,7 +13,7 @@
 */
 
 import { useState } from 'react'
-import { Plus, Trash2 } from 'lucide-react'
+import { Trash2 } from 'lucide-react'
 import { createClient } from '@/lib/supabase-browser'
 import Icone from '@/components/ui/Icone'
 import { libelleVariante } from '@/lib/produit'
@@ -26,8 +27,6 @@ export default function VariantesProduit({ produitId }) {
 
   const [variantes, setVariantes] = useState([])
   const [chargement, setChargement] = useState(true)
-  const [taille, setTaille] = useState('')
-  const [couleur, setCouleur] = useState('')
   const [message, setMessage] = useState(null) // { type: 'ok' | 'err', texte }
   const [refusSuppression, setRefusSuppression] = useState(null) // variante que la base refuse de supprimer
   const [occupe, setOccupe] = useState(false)
@@ -42,35 +41,12 @@ export default function VariantesProduit({ produitId }) {
 
   useAuMontage(recharger, [produitId])
 
-  const ajouter = async () => {
-    const t = taille.trim()
-    const c = couleur.trim()
-    if (!t && !c) { setMessage({ type: 'err', texte: 'Indique au moins une taille ou une couleur.' }); return }
-    setOccupe(true)
-    setMessage(null)
-    setRefusSuppression(null)
-    const { error } = await supabase.from('variantes').insert({
-      produit_id: produitId, taille: t || null, couleur: c || null, disponible: true,
-    })
-    setOccupe(false)
-    if (error) {
-      // 23505 = combinaison déjà présente (unique, sans tenir compte des majuscules)
-      setMessage({ type: 'err', texte: error.code === '23505'
-        ? 'Cette taille et cette couleur existent déjà pour ce produit.'
-        : 'Ajout impossible : ' + error.message })
-      return
-    }
-    setTaille('')
-    setCouleur('')
-    await recharger()
-  }
-
   const basculer = async (v) => {
     setOccupe(true)
     setMessage(null)
     const { error } = await supabase.from('variantes').update({ disponible: !v.disponible }).eq('id', v.id)
     setOccupe(false)
-    if (error) { setMessage({ type: 'err', texte: 'Modification impossible : ' + error.message }); return }
+    if (error) { setMessage({ type: 'err', texte: 'La modification a échoué. Réessaie dans un instant.' }); return }
     if (refusSuppression?.id === v.id) setRefusSuppression(null)
     await recharger()
   }
@@ -85,9 +61,9 @@ export default function VariantesProduit({ produitId }) {
       // 23503 = déjà utilisée dans une commande (clé étrangère)
       if (error.code === '23503') {
         setRefusSuppression(v)
-        setMessage({ type: 'err', texte: 'Cette variante a déjà été commandée : elle ne peut pas être supprimée.' })
+        setMessage({ type: 'err', texte: 'Cette combinaison a déjà été commandée : elle ne peut pas être supprimée. Marque-la plutôt indisponible.' })
       } else {
-        setMessage({ type: 'err', texte: 'Suppression impossible : ' + error.message })
+        setMessage({ type: 'err', texte: 'La suppression a échoué. Réessaie, ou marque la combinaison indisponible.' })
       }
       return
     }
@@ -97,14 +73,15 @@ export default function VariantesProduit({ produitId }) {
   return (
     <fieldset className="vp-bloc">
       <style href="admin-variantes" precedence="default">{css}</style>
-      <legend className="label">Tailles et couleurs <span className="optional">— facultatif</span></legend>
-      <p className="vp-aide">Laisse vide si le produit n&apos;a pas de taille ni de couleur.</p>
+      <legend className="visually-hidden">Disponibilité de chaque combinaison</legend>
 
       {message && <p role={message.type === 'err' ? 'alert' : 'status'} className={message.type === 'err' ? 'err' : 'vp-ok'}>{message.texte}</p>}
 
       {chargement ? (
         <p className="vp-aide">Chargement…</p>
-      ) : variantes.length > 0 && (
+      ) : variantes.length === 0 ? (
+        <p className="vp-aide">Aucune combinaison pour le moment.</p>
+      ) : (
         <ul className="vp-liste">
           {variantes.map((v) => (
             <li key={v.id} className={`vp-ligne ${v.disponible ? '' : 'vp-off'}`}>
@@ -123,19 +100,6 @@ export default function VariantesProduit({ produitId }) {
         </ul>
       )}
 
-      <div className="vp-ajout">
-        <div className="vp-champ">
-          <label className="label" htmlFor="vp-taille">Taille</label>
-          <input id="vp-taille" className="input" value={taille} placeholder="M, 42…" onChange={(e) => setTaille(e.target.value)} />
-        </div>
-        <div className="vp-champ">
-          <label className="label" htmlFor="vp-couleur">Couleur</label>
-          <input id="vp-couleur" className="input" value={couleur} placeholder="Noir…" onChange={(e) => setCouleur(e.target.value)} />
-        </div>
-        <button onClick={ajouter} disabled={occupe} className="btn-secondary vp-bouton">
-          <Icone icone={Plus} taille={18} /> Ajouter
-        </button>
-      </div>
     </fieldset>
   )
 }
@@ -149,8 +113,4 @@ const css = `
   .vp-ligne { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: ${C.white}; border: 1px solid ${C.line}; border-radius: 8px; padding: 8px 12px; }
   .vp-nom { flex: 1; min-width: 120px; font-size: 15px; font-weight: 700; color: ${C.inkDeep}; }
   .vp-off .vp-nom { color: ${C.inkSoft}; text-decoration: line-through; }
-  .vp-ajout { display: grid; grid-template-columns: 1fr 1fr auto; gap: 12px; align-items: end; }
-  .vp-champ { min-width: 0; }
-  .vp-champ .label { margin-bottom: 8px; }
-  @media (max-width: 560px) { .vp-ajout { grid-template-columns: 1fr 1fr; } .vp-bouton { grid-column: 1 / -1; } }
-`
+  `

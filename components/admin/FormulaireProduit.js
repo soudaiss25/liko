@@ -1,29 +1,40 @@
 'use client'
 
 /* ─────────── components/admin/FormulaireProduit.js ───────────
-   Formulaire d'ajout / de modification d'un produit (photos comprises).
+   Formulaire d'ajout / de modification d'un produit, en 5 étapes visibles :
+     1. Photos   2. Informations   3. Tailles et couleurs   4. Prix et paiement   5. Visibilité
 
    Utilisation :
      <FormulaireProduit produit={null} … />   → nouveau produit
      <FormulaireProduit produit={p} … />      → modification de p
-     onAnnuler()      → appelé quand on quitte sans enregistrer
-     onEnregistre()   → appelé après un enregistrement réussi
+     onAnnuler()          → appelé quand on quitte sans enregistrer
+     onEnregistre(texte)  → appelé après un enregistrement réussi, avec un message de succès
 
    Prix de gros :
    - dans le formulaire, on saisit le prix d'UNE pièce quand on achète le lot
    - en base, on enregistre le prix TOTAL du lot (prix_gros = pièce × nb)
+
+   Tailles et couleurs :
+   - l'admin coche des pastilles ; à l'enregistrement, une ligne `variantes` est créée pour chaque
+     combinaison taille × couleur (voir combinaisonsVariantes / planVariantes dans lib/produit.js).
 */
 
 import { useState } from 'react'
-import { ArrowLeft, X, Plus } from 'lucide-react'
+import { ArrowLeft, X, Plus, Star, RotateCw, ChevronDown } from 'lucide-react'
 import { createClient } from '@/lib/supabase-browser'
 import Icone from '@/components/ui/Icone'
-import { envoyerPhotoProduit } from '@/lib/photos'
+import ChoixVariantes from '@/components/admin/ChoixVariantes'
 import VariantesProduit from '@/components/admin/VariantesProduit'
-import { CATEGORIES, ORIGINES, sousCategoriesDe, formatKMF, prixPieceEnLot } from '@/lib/produit'
-
+import { envoyerPhotoProduit, supprimerPhotosProduit } from '@/lib/photos'
+import { useAuMontage } from '@/lib/hooks'
+import {
+  CATEGORIES, ORIGINES, sousCategoriesDe, formatKMF, prixPieceEnLot,
+  modeTailles, combinaisonsVariantes, planVariantes,
+} from '@/lib/produit'
 import { C } from '@/lib/theme'
-const MAX_PHOTOS = 5
+
+const MAX_PHOTOS = 15
+const ENVOIS_SIMULTANES = 3   // photos envoyées en même temps (assez vite, sans saturer une petite connexion)
 
 /* Transforme un produit de la base en valeurs de formulaire */
 function versFormulaire(p) {
@@ -54,13 +65,85 @@ function versFormulaire(p) {
   }
 }
 
+const valeursUniques = (liste) => [...new Set(liste.filter(Boolean))]
+
+/* Une étape du formulaire : une carte avec son numéro et son titre */
+function Etape({ numero, titre, aide, droite, children }) {
+  const id = `etape-${numero}`
+  return (
+    <section className="fp-etape" aria-labelledby={id}>
+      <header className="fp-etape-tete">
+        <span className="fp-etape-num" aria-hidden="true">{numero}</span>
+        <div className="fp-etape-titres">
+          <h2 id={id} className="fp-etape-titre">{titre}</h2>
+          {aide && <p className="fp-etape-aide">{aide}</p>}
+        </div>
+        {droite && <span className="fp-etape-droite">{droite}</span>}
+      </header>
+      {children}
+    </section>
+  )
+}
+
 export default function FormulaireProduit({ produit, onAnnuler, onEnregistre }) {
   const supabase = createClient()
 
   const [form, setForm] = useState(() => versFormulaire(produit))
   const [erreur, setErreur] = useState('')
   const [envoi, setEnvoi] = useState(false)
-  const [uploadEnCours, setUploadEnCours] = useState(0) // nb de photos en cours d'envoi
+  const [idCree, setIdCree] = useState(null)   // produit déjà créé : un nouvel essai le modifie au lieu d'en créer un second
+  const idProduit = produit?.id || idCree
+  const [dejaEnregistre, setDejaEnregistre] = useState(false)   // le produit a été enregistré pendant cette session : ses photos sont à garder
+
+  /* Photos en cours d'envoi ou en échec : { cle, fichier, etat: 'envoi' | 'erreur' } */
+  const [envois, setEnvois] = useState([])
+  const nbEnCours = envois.filter((e) => e.etat === 'envoi').length
+  const nbEchecs = envois.filter((e) => e.etat === 'erreur').length
+
+  /* Tailles et couleurs choisies (pastilles) */
+  const [tailles, setTailles] = useState([])
+  const [couleurs, setCouleurs] = useState([])
+  const [initiales, setInitiales] = useState({ tailles: [], couleurs: [] })   // choix à l'ouverture (modification)
+  const [variantesModifiees, setVariantesModifiees] = useState(false)
+  const [chargementVariantes, setChargementVariantes] = useState(!!produit)
+  const [erreurVariantes, setErreurVariantes] = useState(false)
+  const [avisCategorie, setAvisCategorie] = useState('')
+
+  /* Modification : on pré-sélectionne les pastilles à partir des variantes disponibles */
+  const chargerVariantes = async () => {
+    if (!produit) return
+    setChargementVariantes(true)
+    setErreurVariantes(false)
+    const { data, error } = await supabase.from('variantes').select('taille, couleur, disponible').eq('produit_id', produit.id)
+    if (error) {
+      setErreurVariantes(true)
+    } else {
+      const dispo = (data || []).filter((v) => v.disponible)
+      const t = valeursUniques(dispo.map((v) => v.taille))
+      const c = valeursUniques(dispo.map((v) => v.couleur))
+      setTailles(t); setCouleurs(c); setInitiales({ tailles: t, couleurs: c })
+    }
+    setChargementVariantes(false)
+  }
+  useAuMontage(chargerVariantes, [produit?.id])
+
+  const choisirTailles = (liste) => { setTailles(liste); setVariantesModifiees(true); setAvisCategorie('') }
+  const choisirCouleurs = (liste) => { setCouleurs(liste); setVariantesModifiees(true) }
+
+  /* Quand la catégorie change, on le dit au lieu d'effacer en silence */
+  const changerCategorie = (categorie) => {
+    setForm((f) => ({ ...f, categorie, sous_categorie: '' }))
+    if (tailles.length > 0) {
+      setTailles([])
+      setVariantesModifiees(true)
+      setAvisCategorie('Les tailles ont été réinitialisées pour cette catégorie.')
+    } else {
+      setAvisCategorie('')
+    }
+  }
+
+  const taillesActives = modeTailles(form.categorie) === 'aucune' ? [] : tailles
+  const combinaisons = combinaisonsVariantes(taillesActives, couleurs)
 
   /* ── Calculs du lot, refaits à chaque frappe (affichage en direct) ── */
   const prixUnite = Number(form.prix_detail) || 0
@@ -72,33 +155,48 @@ export default function FormulaireProduit({ produit, onAnnuler, onEnregistre }) 
   const avecAvance = form.mode_paiement === 'avance'
   const avance = Number(form.avance_unitaire) || 0
 
-  /* ── Photos : ajout (compressée puis envoyée tout de suite) ── */
-  const ajouterPhotos = async (e) => {
+  /* ── Photos : chaque photo est compressée puis envoyée, 3 à la fois ── */
+  const envoyerUne = async (element) => {
+    setEnvois((liste) => liste.map((e) => (e.cle === element.cle ? { ...e, etat: 'envoi' } : e)))
+    try {
+      const url = await envoyerPhotoProduit(supabase, element.fichier)
+      // forme "fonction" de setForm : on part toujours de la dernière version du formulaire
+      setForm((f) => ({ ...f, images: [...f.images, url] }))
+      setEnvois((liste) => liste.filter((e) => e.cle !== element.cle))
+    } catch {
+      setEnvois((liste) => liste.map((e) => (e.cle === element.cle ? { ...e, etat: 'erreur' } : e)))
+    }
+  }
+
+  const envoyerEnFile = async (elements) => {
+    const file = [...elements]
+    const travailleur = async () => {
+      while (file.length > 0) await envoyerUne(file.shift())
+    }
+    await Promise.all(Array.from({ length: Math.min(ENVOIS_SIMULTANES, file.length) }, travailleur))
+  }
+
+  const ajouterPhotos = (e) => {
     const fichiers = Array.from(e.target.files || [])
     e.target.value = '' // permet de re-choisir la même photo plus tard
     if (fichiers.length === 0) return
 
-    const placesRestantes = MAX_PHOTOS - form.images.length
-    const aEnvoyer = fichiers.slice(0, placesRestantes)
-    if (fichiers.length > placesRestantes) {
-      setErreur(`${MAX_PHOTOS} photos maximum par produit : seules les ${placesRestantes} premières sont ajoutées.`)
-    } else {
-      setErreur('')
-    }
+    const placesRestantes = MAX_PHOTOS - form.images.length - envois.length
+    const retenus = fichiers.slice(0, Math.max(placesRestantes, 0))
+    setErreur(fichiers.length > retenus.length
+      ? `${MAX_PHOTOS} photos maximum par produit : seules les ${retenus.length} premières sont ajoutées.`
+      : '')
+    if (retenus.length === 0) return
 
-    for (const fichier of aEnvoyer) {
-      setUploadEnCours((n) => n + 1)
-      try {
-        const url = await envoyerPhotoProduit(supabase, fichier)
-        // forme "fonction" de setForm : on part toujours de la dernière version du formulaire
-        setForm((f) => ({ ...f, images: [...f.images, url] }))
-      } catch (err) {
-        setErreur(`La photo « ${fichier.name} » n'a pas pu être envoyée : ${err.message}`)
-      } finally {
-        setUploadEnCours((n) => n - 1)
-      }
-    }
+    const elements = retenus.map((fichier) => ({
+      cle: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, fichier, etat: 'envoi',
+    }))
+    setEnvois((liste) => [...liste, ...elements])
+    envoyerEnFile(elements)
   }
+
+  const reessayerPhoto = (element) => envoyerUne(element)
+  const abandonnerPhoto = (cle) => setEnvois((liste) => liste.filter((e) => e.cle !== cle))
 
   /* On retire seulement l'adresse (pas le fichier) : si tu annules,
      le produit garde ses photos intactes. */
@@ -108,6 +206,45 @@ export default function FormulaireProduit({ produit, onAnnuler, onEnregistre }) 
 
   const mettrePrincipale = (url) => {
     setForm((f) => ({ ...f, images: [url, ...f.images.filter((u) => u !== url)] }))
+  }
+
+  /* Quitter sans enregistrer : les photos envoyées pendant cette session ne servent plus, on les efface du stockage
+     (celles du produit déjà enregistré ne sont jamais touchées). */
+  const annuler = async () => {
+    if (!dejaEnregistre) {
+      const aEffacer = form.images.filter((u) => !(produit?.images || []).includes(u))
+      if (aEffacer.length > 0) await supprimerPhotosProduit(supabase, aEffacer).catch(() => {})
+    }
+    onAnnuler()
+  }
+
+  /* ── Tailles et couleurs : on aligne la base sur les pastilles ── */
+  const synchroniserVariantes = async (id) => {
+    const { data: actuelles, error } = await supabase.from('variantes')
+      .select('id, taille, couleur, disponible').eq('produit_id', id)
+    if (error) throw error
+
+    const { aAjouter, aRetirer, aReactiver } = planVariantes(actuelles || [], combinaisons, initiales)
+
+    if (aAjouter.length > 0) {
+      const { error: e } = await supabase.from('variantes').insert(
+        aAjouter.map((v) => ({ produit_id: id, taille: v.taille, couleur: v.couleur, disponible: true })))
+      if (e) throw e
+    }
+    if (aReactiver.length > 0) {
+      const { error: e } = await supabase.from('variantes').update({ disponible: true }).in('id', aReactiver.map((v) => v.id))
+      if (e) throw e
+    }
+    // Retrait : si la base refuse (23503 = déjà commandée), on la passe en indisponible, sans bruit
+    for (const v of aRetirer) {
+      const { error: e } = await supabase.from('variantes').delete().eq('id', v.id)
+      if (!e) continue
+      if (e.code !== '23503') throw e
+      if (v.disponible) {
+        const { error: e2 } = await supabase.from('variantes').update({ disponible: false }).eq('id', v.id)
+        if (e2) throw e2
+      }
+    }
   }
 
   /* ── Enregistrement ── */
@@ -129,7 +266,9 @@ export default function FormulaireProduit({ produit, onAnnuler, onEnregistre }) 
         return
       }
     }
-    if (uploadEnCours > 0) { setErreur('Attends la fin de l\u2019envoi des photos.'); return }
+    if (nbEnCours > 0) { setErreur('Attends la fin de l\u2019envoi des photos.'); return }
+    if (nbEchecs > 0) { setErreur('Une photo n\u2019a pas été envoyée. Réessaie, ou retire-la.'); return }
+    if (chargementVariantes || erreurVariantes) { setErreur('Les tailles et couleurs ne sont pas encore chargées. Réessaie dans un instant.'); return }
 
     setEnvoi(true)
     setErreur('')
@@ -150,19 +289,41 @@ export default function FormulaireProduit({ produit, onAnnuler, onEnregistre }) 
       avance_unitaire: avecAvance ? avance : null,   // null en paiement à la livraison
     }
 
-    const { error } = produit
-      ? await supabase.from('produits').update(payload).eq('id', produit.id)
-      : await supabase.from('produits').insert(payload)
+    let id = idProduit
+    if (id) {
+      const { error } = await supabase.from('produits').update(payload).eq('id', id)
+      if (error) { setErreur('Le produit n\u2019a pas pu être enregistré. Vérifie ta connexion et réessaie.'); setEnvoi(false); return }
+    } else {
+      const { data, error } = await supabase.from('produits').insert(payload).select('id').single()
+      if (error || !data) { setErreur('Le produit n\u2019a pas pu être créé. Vérifie ta connexion et réessaie.'); setEnvoi(false); return }
+      id = data.id
+      setIdCree(id)
+    }
 
-    if (error) {
-      setErreur("Erreur lors de l'enregistrement : " + error.message)
-      setEnvoi(false)
-      return
+    setDejaEnregistre(true)
+
+    // En modification, on ne touche aux variantes que si les pastilles ont bougé
+    const syncVariantes = !produit || variantesModifiees
+    if (syncVariantes) {
+      try {
+        await synchroniserVariantes(id)
+      } catch {
+        setErreur('Le produit est enregistré, mais ses tailles et couleurs ne l\u2019ont pas été. Appuie de nouveau sur « Enregistrer » pour réessayer.')
+        setEnvoi(false)
+        return
+      }
     }
 
     setEnvoi(false)
-    onEnregistre()
+    const n = combinaisons.length
+    onEnregistre(syncVariantes && n > 0
+      ? `Produit enregistré avec ${n} combinaison${n > 1 ? 's' : ''}.`
+      : 'Produit enregistré.')
   }
+
+  const photosPleines = form.images.length + envois.length >= MAX_PHOTOS
+  const sousCategories = sousCategoriesDe(form.categorie)
+  const occupe = envoi || nbEnCours > 0
 
   return (
     <section className="fp-wrap" aria-labelledby="titre-form">
@@ -170,51 +331,73 @@ export default function FormulaireProduit({ produit, onAnnuler, onEnregistre }) 
 
       <div className="page-head">
         <h1 id="titre-form" className="page-title">{produit ? 'Modifier le produit' : 'Nouveau produit'}</h1>
-        <button onClick={onAnnuler} className="btn-secondary"><Icone icone={ArrowLeft} taille={18} /> Retour à la liste</button>
+        <button onClick={annuler} className="btn-secondary"><Icone icone={ArrowLeft} taille={18} /> Retour à la liste</button>
       </div>
 
-      <div className="fp-card">
-
-        {/* ── Photos ── en premier : c'est ce que le client voit d'abord */}
-        <div className="field">
-          <span className="label">
-            Photos <span className="optional">— {form.images.length}/{MAX_PHOTOS}, la 1re est affichée dans le catalogue</span>
-          </span>
-
-          <div className="fp-photos">
-            {form.images.map((url, i) => (
-              <div key={url} className={`fp-photo ${i === 0 ? 'fp-photo-principale' : ''}`}>
+      {/* ═══ 1. Photos ═══ en premier : c'est ce que le client voit d'abord */}
+      <Etape numero={1} titre="Photos" aide="La 1re photo est celle du catalogue. Tu peux en choisir une autre."
+        droite={<b aria-live="polite">{form.images.length}/{MAX_PHOTOS} photos</b>}>
+        <ul className="fp-photos">
+          {form.images.map((url, i) => (
+            <li key={url} className="fp-vignette">
+              <div className={`fp-photo ${i === 0 ? 'fp-photo-principale' : ''}`}>
                 <img src={url} alt={`Photo ${i + 1} du produit`} />
-                {i === 0 ? (
-                  <span className="fp-photo-badge">Principale</span>
-                ) : (
-                  <button type="button" onClick={() => mettrePrincipale(url)} className="fp-photo-star">
-                    Mettre en 1re
-                  </button>
-                )}
                 <button type="button" onClick={() => retirerPhoto(url)} className="fp-photo-remove"
                   aria-label={`Retirer la photo ${i + 1}`}>
-                  <Icone icone={X} taille={18} />
+                  <Icone icone={X} taille={16} />
                 </button>
               </div>
-            ))}
+              {i === 0 ? (
+                <span className="fp-photo-badge"><Icone icone={Star} taille={14} fill="currentColor" /> Principale</span>
+              ) : (
+                <button type="button" onClick={() => mettrePrincipale(url)} className="fp-photo-star"
+                  aria-label={`Mettre la photo ${i + 1} en principale`}>
+                  Mettre en principale
+                </button>
+              )}
+            </li>
+          ))}
 
-            {Array.from({ length: uploadEnCours }).map((_, i) => (
-              <div key={`up-${i}`} className="fp-photo fp-photo-loading" aria-live="polite">Envoi…</div>
-            ))}
+          {envois.map((e) => (
+            <li key={e.cle} className="fp-vignette">
+              {e.etat === 'envoi' ? (
+                <div className="fp-photo fp-photo-loading" role="status">
+                  <span className="fp-spinner" aria-hidden="true" />
+                  <span>Envoi…</span>
+                </div>
+              ) : (
+                <>
+                  <div className="fp-photo fp-photo-echec" role="alert">
+                    <span>Photo non envoyée</span>
+                  </div>
+                  <div className="fp-echec-actions">
+                    <button type="button" onClick={() => reessayerPhoto(e)} className="fp-photo-star">
+                      <Icone icone={RotateCw} taille={14} /> Réessayer
+                    </button>
+                    <button type="button" onClick={() => abandonnerPhoto(e.cle)} className="fp-photo-star">Retirer</button>
+                  </div>
+                </>
+              )}
+            </li>
+          ))}
 
-            {/* Un <label> qui déclenche l'input fichier caché.
-                Sur téléphone, il propose l'appareil photo ou la galerie. */}
-            {form.images.length + uploadEnCours < MAX_PHOTOS && (
+          {/* Un <label> qui déclenche l'input fichier caché.
+              Sur téléphone, il propose l'appareil photo ou la galerie. */}
+          {!photosPleines && (
+            <li className="fp-vignette">
               <label className="fp-photo fp-photo-add">
                 <input type="file" accept="image/*" multiple onChange={ajouterPhotos} className="visually-hidden" />
                 <span className="fp-photo-plus"><Icone icone={Plus} taille={24} /></span>
                 <span>Ajouter</span>
               </label>
-            )}
-          </div>
-        </div>
+            </li>
+          )}
+        </ul>
+        {photosPleines && <p className="fp-aide">Tu as atteint les {MAX_PHOTOS} photos. Retire-en une pour en ajouter une autre.</p>}
+      </Etape>
 
+      {/* ═══ 2. Informations ═══ */}
+      <Etape numero={2} titre="Informations">
         <div className="field">
           <label className="label" htmlFor="nom">Nom du produit</label>
           <input id="nom" className="input" value={form.nom}
@@ -223,7 +406,7 @@ export default function FormulaireProduit({ produit, onAnnuler, onEnregistre }) 
         </div>
 
         <div className="field">
-          <label className="label" htmlFor="description">Description</label>
+          <label className="label" htmlFor="description">Description <span className="optional">— facultatif</span></label>
           <textarea id="description" className="input textarea" value={form.description}
             onChange={(e) => setForm({ ...form, description: e.target.value })}
             placeholder="Quelques lignes pour décrire le produit…" rows={3} />
@@ -233,19 +416,9 @@ export default function FormulaireProduit({ produit, onAnnuler, onEnregistre }) 
           <div className="field">
             <label className="label" htmlFor="categorie">Catégorie</label>
             <select id="categorie" className="input" value={form.categorie}
-              onChange={(e) => setForm({ ...form, categorie: e.target.value, sous_categorie: '' })}>
+              onChange={(e) => changerCategorie(e.target.value)}>
               {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
-            {sousCategoriesDe(form.categorie).length > 0 && (
-              <>
-                <label className="label" htmlFor="sous_categorie" style={{ marginTop: 10 }}>Type</label>
-                <select id="sous_categorie" className="input" value={form.sous_categorie}
-                  onChange={(e) => setForm({ ...form, sous_categorie: e.target.value })}>
-                  <option value="">— Non précisé —</option>
-                  {sousCategoriesDe(form.categorie).map((s) => <option key={s} value={s}>{s}</option>)}
-                </select>
-              </>
-            )}
           </div>
           <div className="field">
             <label className="label" htmlFor="origine">Origine</label>
@@ -256,9 +429,58 @@ export default function FormulaireProduit({ produit, onAnnuler, onEnregistre }) 
           </div>
         </div>
 
+        {sousCategories.length > 0 && (
+          <div className="field">
+            <label className="label" htmlFor="sous_categorie">Type</label>
+            <select id="sous_categorie" className="input" value={form.sous_categorie}
+              onChange={(e) => setForm({ ...form, sous_categorie: e.target.value })}>
+              <option value="">— Non précisé —</option>
+              {sousCategories.map((s) => <option key={s} value={s}>{s}</option>)}
+            </select>
+          </div>
+        )}
+      </Etape>
+
+      {/* ═══ 3. Tailles et couleurs ═══ visible dès la création */}
+      <Etape numero={3} titre="Tailles et couleurs disponibles"
+        aide="Facultatif. Laisse vide si le produit n'a ni taille ni couleur.">
+        {chargementVariantes ? (
+          <p className="fp-aide" role="status">Chargement des tailles et couleurs…</p>
+        ) : erreurVariantes ? (
+          <div>
+            <p className="err" role="alert">Les tailles et couleurs ne se sont pas chargées.</p>
+            <button type="button" onClick={chargerVariantes} className="btn-secondary"><Icone icone={RotateCw} taille={18} /> Réessayer</button>
+          </div>
+        ) : (
+          <ChoixVariantes
+            categorie={form.categorie}
+            tailles={tailles} couleurs={couleurs}
+            onTailles={choisirTailles} onCouleurs={choisirCouleurs}
+            avis={avisCategorie}
+          />
+        )}
+
+        {/* Réglage fin : mettre en rupture une combinaison précise (ex. « M Noir ») */}
+        {produit && !chargementVariantes && !erreurVariantes && (
+          <details className="fp-fin">
+            <summary>
+              <span>Gérer la disponibilité de chaque combinaison</span>
+              <Icone icone={ChevronDown} taille={18} />
+            </summary>
+            <p className="fp-aide">
+              Ici, chaque clic est enregistré tout de suite. Sers-toi-en pour mettre en rupture une combinaison précise.
+              Enregistre d&apos;abord les pastilles ci-dessus si tu viens de les changer.
+            </p>
+            <VariantesProduit produitId={produit.id} />
+          </details>
+        )}
+      </Etape>
+
+      {/* ═══ 4. Prix et paiement ═══ */}
+      <Etape numero={4} titre="Prix et paiement">
         <div className="field">
           <label className="label" htmlFor="prix_detail">Prix à l&apos;unité (KMF)</label>
-          <input id="prix_detail" className="input" type="number" value={form.prix_detail}
+          <input id="prix_detail" className="input" type="number" inputMode="numeric" value={form.prix_detail}
             onChange={(e) => setForm({ ...form, prix_detail: e.target.value })}
             placeholder="2500" />
         </div>
@@ -280,7 +502,7 @@ export default function FormulaireProduit({ produit, onAnnuler, onEnregistre }) 
         {avecAvance && (
           <div className="field">
             <label className="label" htmlFor="avance_unitaire">Avance par pièce (KMF)</label>
-            <input id="avance_unitaire" className="input" type="number" min="1" value={form.avance_unitaire}
+            <input id="avance_unitaire" className="input" type="number" inputMode="numeric" min="1" value={form.avance_unitaire}
               onChange={(e) => setForm({ ...form, avance_unitaire: e.target.value })}
               placeholder="500" />
             <p className="fp-aide">
@@ -303,13 +525,13 @@ export default function FormulaireProduit({ produit, onAnnuler, onEnregistre }) 
             <div className="row">
               <div className="field">
                 <label className="label" htmlFor="qte_min_gros">Nombre de pièces dans le lot</label>
-                <input id="qte_min_gros" className="input" type="number" value={form.qte_min_gros}
+                <input id="qte_min_gros" className="input" type="number" inputMode="numeric" value={form.qte_min_gros}
                   onChange={(e) => setForm({ ...form, qte_min_gros: e.target.value })}
                   placeholder="10" />
               </div>
               <div className="field">
                 <label className="label" htmlFor="prix_piece_lot">Prix d&apos;une pièce dans le lot (KMF)</label>
-                <input id="prix_piece_lot" className="input" type="number" value={form.prix_piece_lot}
+                <input id="prix_piece_lot" className="input" type="number" inputMode="numeric" value={form.prix_piece_lot}
                   onChange={(e) => setForm({ ...form, prix_piece_lot: e.target.value })}
                   placeholder="1800" />
               </div>
@@ -333,38 +555,33 @@ export default function FormulaireProduit({ produit, onAnnuler, onEnregistre }) 
 
         <div className="field">
           <label className="label" htmlFor="prix_achat">Prix d&apos;achat <span className="optional">— usage interne, sert à calculer ta marge</span></label>
-          <input id="prix_achat" className="input" type="number" value={form.prix_achat}
+          <input id="prix_achat" className="input" type="number" inputMode="numeric" value={form.prix_achat}
             onChange={(e) => setForm({ ...form, prix_achat: e.target.value })}
             placeholder="1200" />
         </div>
+      </Etape>
 
-        <div className="field">
-          <label className="checkbox-row">
-            <input type="checkbox" checked={form.actif}
-              onChange={(e) => setForm({ ...form, actif: e.target.checked })} />
-            <span>Visible sur le site immédiatement</span>
-          </label>
-        </div>
+      {/* ═══ 5. Visibilité ═══ */}
+      <Etape numero={5} titre="Visibilité">
+        <label className="checkbox-row">
+          <input type="checkbox" checked={form.actif}
+            onChange={(e) => setForm({ ...form, actif: e.target.checked })} />
+          <span>Visible sur le site immédiatement</span>
+        </label>
+        <p className="fp-aide">Décoche pour garder le produit caché : tu pourras le mettre en ligne plus tard.</p>
+      </Etape>
 
-        {/* Tailles et couleurs : enregistrées tout de suite, donc seulement pour un produit qui existe déjà */}
-        {produit ? (
-          <VariantesProduit produitId={produit.id} />
-        ) : (
-          <p className="fp-aide" style={{ marginBottom: 16 }}>
-            Tailles et couleurs : enregistre d&apos;abord le produit, tu pourras ensuite en ajouter.
-          </p>
-        )}
-
-        {erreur && <p role="alert" className="err">{erreur}</p>}
-
+      {/* Barre d'enregistrement : reste en bas de l'écran, sans cacher le contenu */}
+      <div className="fp-barre">
+        {erreur && <p role="alert" className="err fp-barre-err">{erreur}</p>}
         <div className="fp-actions">
-          <button onClick={onAnnuler} className="btn-secondary">Annuler</button>
-          <button onClick={enregistrer} disabled={envoi || uploadEnCours > 0} className="btn-primary">
-            {uploadEnCours > 0
-              ? 'Envoi des photos…'
+          <button onClick={annuler} className="btn-secondary">Annuler</button>
+          <button onClick={enregistrer} disabled={occupe} className="btn-primary">
+            {nbEnCours > 0
+              ? `Envoi des photos (${nbEnCours})…`
               : envoi
                 ? 'Enregistrement…'
-                : produit ? 'Enregistrer les modifications' : 'Créer le produit'}
+                : produit ? 'Enregistrer' : 'Créer le produit'}
           </button>
         </div>
       </div>
@@ -375,37 +592,56 @@ export default function FormulaireProduit({ produit, onAnnuler, onEnregistre }) 
 /* ─────────── CSS (préfixe fp-) ─────────── */
 const css = `
   .fp-wrap { max-width: 700px; }
-  .fp-card { background: ${C.white}; border: 1px solid ${C.line}; border-radius: 12px; padding: 24px; }
 
-  /* ── Photos ── */
-  .fp-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 12px; }
+  /* ── Étapes ── */
+  .fp-etape { background: ${C.white}; border: 1px solid ${C.line}; border-radius: 12px; padding: 20px; margin-bottom: 16px; }
+  .fp-etape-tete { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 16px; }
+  .fp-etape-num {
+    flex: none; width: 28px; height: 28px; border-radius: 50%; background: ${C.ink}; color: ${C.white};
+    font-size: 14px; font-weight: 800; display: flex; align-items: center; justify-content: center; margin-top: 1px;
+  }
+  .fp-etape-titres { flex: 1; min-width: 0; }
+  .fp-etape-titre { font-size: 18px; font-weight: 800; color: ${C.inkDeep}; margin: 0; line-height: 1.3; }
+  .fp-etape-aide { font-size: 14px; color: ${C.inkSoft}; margin: 2px 0 0; line-height: 1.45; }
+  .fp-etape-droite { flex: none; font-size: 14px; color: ${C.inkDeep}; white-space: nowrap; padding-top: 4px; }
+
+  /* ── Photos : 3 colonnes à 360 px ── */
+  .fp-photos { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .fp-vignette { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
   .fp-photo {
     position: relative; aspect-ratio: 1 / 1; border-radius: 8px; overflow: hidden;
     background: ${C.sand}; border: 1.5px solid ${C.line};
   }
   .fp-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
-  .fp-photo-principale { border-color: ${C.ink}; border-width: 2px; }
+  .fp-photo-principale { border-color: ${C.ink}; border-width: 2.5px; }
   .fp-photo-badge {
-    position: absolute; left: 4px; bottom: 4px;
-    background: ${C.ink}; color: ${C.white}; font-size: 13px; font-weight: 700;
-    padding: 4px 8px; border-radius: 6px;
+    display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 44px;
+    background: ${C.ink}; color: ${C.white}; font-size: 13px; font-weight: 700; border-radius: 8px; padding: 0 6px;
   }
   .fp-photo-star {
-    position: absolute; left: 4px; bottom: 4px; min-height: 32px;
-    background: ${C.white}; color: ${C.inkDeep}; border: none; cursor: pointer;
-    font-size: 13px; font-weight: 700; font-family: inherit; padding: 0 8px; border-radius: 6px;
+    display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 44px; width: 100%;
+    background: ${C.white}; color: ${C.inkDeep}; border: 1.5px solid ${C.line}; border-radius: 8px; cursor: pointer;
+    font-size: 12.5px; font-weight: 700; font-family: inherit; line-height: 1.2; padding: 0 6px; text-align: center;
   }
+  .fp-photo-star:hover { border-color: ${C.inkSoft}; }
   .fp-photo-remove {
-    position: absolute; top: 0; right: 0;
-    width: 44px; height: 44px; border: none; cursor: pointer; background: transparent; color: ${C.white};
-    display: flex; align-items: flex-start; justify-content: flex-end; padding: 6px;
+    position: absolute; top: 0; right: 0; width: 44px; height: 44px; border: none; cursor: pointer; background: transparent;
+    display: flex; align-items: flex-start; justify-content: flex-end; padding: 5px; color: ${C.white};
   }
-  .fp-photo-remove svg { background: rgba(20,58,75,0.8); border-radius: 50%; padding: 3px; width: 26px; height: 26px; }
-  .fp-photo-remove:hover { background: ${C.clay}; }
-  .fp-photo-loading {
-    display: flex; align-items: center; justify-content: center;
-    font-size: 14px; font-weight: 600; color: ${C.inkSoft};
+  .fp-photo-remove svg { box-sizing: content-box; background: rgba(20,58,75,0.85); border-radius: 50%; padding: 5px; width: 16px; height: 16px; }
+  .fp-photo-remove:hover svg { background: ${C.clay}; }
+  .fp-photo-loading, .fp-photo-echec {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center;
+    font-size: 13px; font-weight: 600; color: ${C.inkSoft}; padding: 6px;
   }
+  .fp-photo-echec { color: #a8453a; background: #fbf0ee; border-color: #efd4cf; }
+  .fp-echec-actions { display: flex; flex-direction: column; gap: 6px; }
+  .fp-spinner {
+    width: 22px; height: 22px; border-radius: 50%; border: 3px solid ${C.line}; border-top-color: ${C.ink};
+    animation: fp-tourne 0.8s linear infinite;
+  }
+  @keyframes fp-tourne { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .fp-spinner { animation: none; } }
   .fp-photo-add {
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
     border-style: dashed; border-color: ${C.inkSoft}; cursor: pointer;
@@ -424,10 +660,28 @@ const css = `
   .fp-paiement { border: none; padding: 0; margin: 0 0 16px; min-width: 0; }
   .fp-paiement legend { padding: 0; }
   .fp-aide { font-size: 14px; color: ${C.inkSoft}; margin: 8px 0 0; line-height: 1.45; }
-  .fp-actions { display: flex; gap: 12px; justify-content: flex-end; margin-top: 8px; flex-wrap: wrap; }
+
+  /* ── Réglage fin des combinaisons ── */
+  .fp-fin { margin-top: 20px; border-top: 1px solid ${C.line}; padding-top: 4px; }
+  .fp-fin summary {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; cursor: pointer;
+    font-size: 15px; font-weight: 700; color: ${C.ink}; list-style: none;
+  }
+  .fp-fin summary::-webkit-details-marker { display: none; }
+  .fp-fin[open] summary svg { transform: rotate(180deg); }
+  .fp-fin summary:focus-visible { outline: 2px solid ${C.ink}; outline-offset: 2px; }
+
+  /* ── Barre d'enregistrement fixe en bas ── */
+  .fp-barre {
+    position: sticky; bottom: 0; z-index: 5; margin: 0 -16px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+    background: ${C.white}; border-top: 1px solid ${C.line}; box-shadow: 0 -4px 12px rgba(20,58,75,0.08);
+  }
+  .fp-barre-err { margin: 0 0 10px; }
+  .fp-actions { display: flex; gap: 12px; justify-content: flex-end; }
+  .fp-actions .btn-primary { flex: 1; max-width: 320px; min-height: 48px; }
 
   @media (max-width: 700px) {
-    .fp-card { padding: 16px; }
-    .fp-photos { grid-template-columns: repeat(3, 1fr); }
+    .fp-etape { padding: 16px; }
+    .fp-actions .btn-primary { max-width: none; }
   }
 `
