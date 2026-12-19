@@ -16,7 +16,7 @@ import ProduitImage from '@/components/ProduitImage'
 import Icone from '@/components/ui/Icone'
 import Badge from '@/components/ui/Badge'
 import BlocPaiements from '@/components/commande/BlocPaiements'
-import { avanceReste, avanceEnAttente, remboursementReste } from '@/lib/avance'
+import { avanceReste, avanceEnAttente, avanceEstPaiementComplet, remboursementReste } from '@/lib/avance'
 import { ChargementListe } from '@/components/ui/Squelette'
 import { formatKMF, normaliserTexte, libelleVariante } from '@/lib/produit'
 import {
@@ -144,7 +144,7 @@ export default function Commandes({ onChange }) {
                   <span className="ac-ligne-haut">
                     <b>{referenceCommande(c.numero)}</b>
                     <Badge ton={s.ton}>{s.label}</Badge>
-                    {avanceEnAttente(c) && <Badge ton="or">Avance en attente</Badge>}
+                    {avanceEnAttente(c) && <Badge ton="or">{avanceEstPaiementComplet(c) ? 'Paiement en attente' : 'Avance en attente'}</Badge>}
                     {remboursementReste(c) > 0 && <Badge ton="rouge">À rembourser</Badge>}
                     {aSurveiller(c) && <Badge ton="rouge">À surveiller</Badge>}
                   </span>

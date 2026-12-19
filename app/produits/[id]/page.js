@@ -10,10 +10,13 @@ import ProduitImage from '@/components/ProduitImage'
 import Icone from '@/components/ui/Icone'
 import EtatVide from '@/components/ui/EtatVide'
 import { Squelette } from '@/components/ui/Squelette'
-import { Heart, Check, Minus, Plus, Truck, Banknote, PackageX, RotateCcw, MessageCircle } from 'lucide-react'
+import { Play, Heart, Check, Minus, Plus, Truck, Banknote, PackageX, RotateCcw, MessageCircle } from 'lucide-react'
 import { ajouterAuPanier } from '@/lib/cart'
 import Pastille, { CssPastille } from '@/components/ui/Pastille'
 import { formatKMF, phraseQuantiteGroupee, codeCouleur, variantesAnciennes } from '@/lib/produit'
+import { paiementDe, paiementParPiece } from '@/lib/avance'
+import { estFichierVideo, siteDuLien } from '@/lib/videos'
+import { ResumeAvis, SectionAvis } from '@/components/avis/AvisClients'
 import { WHATSAPP_CHIFFRES } from '@/lib/config'
 import { C } from '@/lib/theme'
 import Link from 'next/link'
@@ -35,6 +38,7 @@ export default function FicheProduit() {
   const [quantite, setQuantite] = useState(1) // nb d'unités si mode 'unite', nb de lots si mode 'lot'
   const [favori, setFavori] = useState(false)
   const [ajoute, setAjoute] = useState(false)
+  const [avisPublics, setAvisPublics] = useState(null) // { nombre, moyenne, avis } (avis publiés seulement)
   const [tentative, setTentative] = useState(false) // le client a cliqué sur « Ajouter » sans avoir tout choisi
 
   useEffect(() => {
@@ -55,7 +59,7 @@ export default function FicheProduit() {
       setChargement(true)
       const { data: p } = await supabase.from('produits')
         // Colonnes listées une à une : jamais de prix d'achat côté visiteur
-        .select('id, nom, description, categorie, sous_categorie, origine, prix_detail, prix_gros, qte_min_gros, mode_paiement, avance_unitaire, actif, images')
+        .select('id, nom, description, categorie, sous_categorie, origine, prix_detail, prix_gros, qte_min_gros, mode_paiement, avance_unitaire, actif, images, videos')
         .eq('id', id)
         .single()
       setProduit(p)
@@ -67,12 +71,20 @@ export default function FicheProduit() {
         .order('taille').order('couleur')
       setVariantes(v || [])
 
+      // Avis publiés : un échec ne doit jamais empêcher d'acheter, on n'affiche simplement rien
+      const { data: a, error: erreurAvis } = await supabase.rpc('avis_publics', { p_produit: id })
+      setAvisPublics(erreurAvis ? null : a)
+
       setChargement(false)
     }
     if (id) charger()
   }, [id])
 
   const images = produit?.images || []
+  // Galerie : les photos d'abord, puis les vidéos (fichier ou lien externe)
+  const videos = (produit?.videos || []).map((url) => ({ url, fichier: estFichierVideo(url), site: siteDuLien(url) }))
+  const nbMedias = images.length + videos.length
+  const videoActive = photoActive >= images.length ? videos[photoActive - images.length] : null
 
   const tailles = [...new Set(variantes.map((v) => v.taille).filter(Boolean))]
   const couleurs = [...new Set(variantes.map((v) => v.couleur).filter(Boolean))]
@@ -133,8 +145,9 @@ export default function FicheProduit() {
   const nbPiecesTotal = enGros ? quantite * tailleLot : quantite
 
   // Avance par pièce, pour l'affichage (la base recalcule) : jamais plus que le prix de la pièce
-  const avancePiece = produit?.mode_paiement === 'avance' && Number(produit?.avance_unitaire) > 0
-    ? Math.round(Math.min(Number(produit.avance_unitaire), enGros ? prixParPieceEnLot : produit.prix_detail))
+  const paiementComplet = produit?.mode_paiement === 'integral'
+  const avancePiece = paiementDe(produit) === 'avance'
+    ? paiementParPiece(produit, enGros ? prixParPieceEnLot : produit.prix_detail)
     : 0
 
   const changerMode = (nouveauMode) => {
@@ -215,17 +228,30 @@ export default function FicheProduit() {
           {/* ── Visuel : grande photo + miniatures ── */}
           <div className="visual-col">
             <div className="visual-frame">
-              <ProduitImage
-                produit={produit}
-                src={images[photoActive]}
-                alt={images.length > 1 ? `${produit.nom} — photo ${photoActive + 1} sur ${images.length}` : produit.nom}
-                emojiSize={120}
-                eager
-              />
+              {videoActive?.fichier ? (
+                // Une vidéo ne se charge jamais toute seule (preload="none") : économie de données mobiles
+                <video key={videoActive.url} src={videoActive.url} className="visual-video" controls preload="none" playsInline muted
+                  poster={images[0]} aria-label={`Vidéo du produit ${produit.nom}`} />
+              ) : videoActive ? (
+                <div className="visual-lien">
+                  <Icone icone={Play} taille={40} />
+                  <a href={videoActive.url} target="_blank" rel="noopener noreferrer" className="visual-lien-bouton">
+                    Voir la vidéo sur {videoActive.site || 'le site'}
+                  </a>
+                </div>
+              ) : (
+                <ProduitImage
+                  produit={produit}
+                  src={images[photoActive]}
+                  alt={images.length > 1 ? `${produit.nom} — photo ${photoActive + 1} sur ${images.length}` : produit.nom}
+                  emojiSize={120}
+                  eager
+                />
+              )}
             </div>
 
-            {/* Les miniatures n'apparaissent que s'il y a plusieurs photos */}
-            {images.length > 1 && (
+            {/* Les miniatures n'apparaissent que s'il y a plusieurs photos ou vidéos */}
+            {nbMedias > 1 && (
               <div className="thumbs">
                 {images.map((url, i) => (
                   <button
@@ -236,6 +262,17 @@ export default function FicheProduit() {
                     aria-pressed={i === photoActive}
                   >
                     <img src={url} alt="" loading="lazy" />
+                  </button>
+                ))}
+                {videos.map((v, j) => (
+                  <button
+                    key={v.url}
+                    onClick={() => setPhotoActive(images.length + j)}
+                    className={`thumb thumb-video ${images.length + j === photoActive ? 'thumb-on' : ''}`}
+                    aria-label={`Voir la vidéo ${j + 1}`}
+                    aria-pressed={images.length + j === photoActive}
+                  >
+                    <Icone icone={Play} taille={22} />
                   </button>
                 ))}
               </div>
@@ -263,6 +300,10 @@ export default function FicheProduit() {
                 </span>
               )}
             </div>
+            <ResumeAvis donnees={avisPublics} />
+            {paiementComplet && (
+              <p className="price-note">Paiement complet à la commande, livraison payée à la réception.</p>
+            )}
             {avancePiece > 0 && (
               <p className="price-note">
                 Avance de {formatKMF(avancePiece)} KMF par pièce à la commande, le reste à la livraison.
@@ -386,12 +427,14 @@ export default function FicheProduit() {
             {/* Réassurance */}
             <div className="mini-trust">
               <div><Icone icone={Truck} /> <span><b>Livraison</b> Grande Comore, Anjouan, Mohéli</span></div>
-              <div><Icone icone={Banknote} /> <span><b>{avancePiece > 0 ? `Avance : ${formatKMF(avancePiece)} KMF par pièce, reste à la livraison` : 'Paiement à la livraison'}</b></span></div>
+              <div><Icone icone={Banknote} /> <span><b>{paiementComplet ? 'Paiement complet à la commande, livraison payée à la réception' : avancePiece > 0 ? `Avance : ${formatKMF(avancePiece)} KMF par pièce, reste à la livraison` : 'Paiement à la livraison'}</b></span></div>
               <div><Icone icone={RotateCcw} /> <span><b>Retours</b> <Link href="/retours" className="trust-lien">Voir la politique de retour</Link></span></div>
               <div><Icone icone={MessageCircle} /> <span><b>Une question ?</b> <a href={`https://wa.me/${WHATSAPP_CHIFFRES}?text=${encodeURIComponent(`Bonjour, j'ai une question sur : ${produit.nom}`)}`} className="trust-lien" target="_blank" rel="noopener noreferrer">Écris-nous sur WhatsApp</a></span></div>
             </div>
           </div>
         </div>
+
+        <SectionAvis donnees={avisPublics} />
 
         <div style={{ height: '60px' }} />
       </div>
@@ -445,6 +488,10 @@ const css = `
   .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .thumb:hover { opacity: 1; }
   .thumb-on { border-color: ${C.ink}; opacity: 1; }
+  .thumb-video { display: flex; align-items: center; justify-content: center; background: ${C.inkDeep}; color: ${C.white}; }
+  .visual-video { width: 100%; height: 100%; object-fit: contain; background: #000; display: block; }
+  .visual-lien { width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: ${C.inkDeep}; color: ${C.white}; padding: 16px; text-align: center; }
+  .visual-lien-bouton { display: inline-flex; align-items: center; min-height: 48px; padding: 0 20px; border-radius: 24px; background: ${C.white}; color: ${C.inkDeep}; font-weight: 800; font-size: 15px; text-decoration: none; }
 
   /* ── Infos ── */
   .info-col { display: flex; flex-direction: column; min-width: 0; }

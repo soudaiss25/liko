@@ -20,7 +20,7 @@
 import { useState, useEffect } from 'react'
 import { createClient } from '@/lib/supabase-browser'
 import { MOYENS_PAIEMENT, referenceCommande, formatDate, messageErreurCommande } from '@/lib/commandes'
-import { avanceNette, avanceReste, remboursementReste, texteRemboursement } from '@/lib/avance'
+import { avanceEstPaiementComplet, avanceNette, avanceReste, remboursementReste, texteRemboursement } from '@/lib/avance'
 import { formatKMF } from '@/lib/produit'
 import { C } from '@/lib/theme'
 
@@ -52,7 +52,7 @@ export default function BlocPaiements({ commande: c, executer, occupe }) {
 
       {Number(c.montant_avance_requis) > 0 && (
         <>
-          <h2 className="bp-titre">Avance</h2>
+          <h2 className="bp-titre">{avanceEstPaiementComplet(c) ? 'Paiement complet' : 'Avance'}</h2>
           <dl className="bp-chiffres">
             <div><dt>Demandée</dt><dd>{formatKMF(c.montant_avance_requis)} KMF</dd></div>
             <div><dt>Reçue</dt><dd>{formatKMF(avanceNette(c))} KMF</dd></div>

@@ -49,6 +49,18 @@ export default function Catalogue() {
     if (!error && data) setProduits(data)
     else setErreur(true)
     setChargement(false)
+    if (!error && data) chargerNotes(data)
+  }
+
+  /* Étoiles des cartes : on les ajoute APRÈS l'affichage des produits (elles n'ont jamais à retarder le catalogue).
+     La base n'a qu'une fonction par produit (avis_publics) : on ne la demande que pour les 40 premiers. */
+  const chargerNotes = async (liste) => {
+    const notes = await Promise.all(liste.slice(0, 40).map(async (p) => {
+      const { data: a, error: e } = await supabase.rpc('avis_publics', { p_produit: p.id })
+      return [p.id, !e && a?.nombre > 0 ? { nombre: a.nombre, moyenne: a.moyenne } : null]
+    }))
+    const parId = Object.fromEntries(notes.filter(([, n]) => n))
+    if (Object.keys(parId).length > 0) setProduits((prev) => prev.map((p) => (parId[p.id] ? { ...p, avis: parId[p.id] } : p)))
   }
 
   useAuMontage(chargerProduits)

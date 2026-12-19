@@ -27,7 +27,7 @@ import {
 } from '@/lib/commandes'
 import { DELAI_LIVRAISON, NOM_BOUTIQUE, WHATSAPP_SERVICE } from '@/lib/config'
 import { telephoneLisible, texteLivraisonEstimee } from '@/lib/livraison'
-import { avanceEstimee } from '@/lib/avance'
+import { avanceEstimee, toutEstPaiementComplet } from '@/lib/avance'
 import InstructionsAvance from '@/components/commande/InstructionsAvance'
 
 import { C } from '@/lib/theme'
@@ -125,6 +125,7 @@ export default function PageCommande() {
   const fraisIle = form.ile ? frais[form.ile] : undefined
   const total = sousTotal + (fraisIle || 0)
   const avance = avanceEstimee(lignes.filter((l) => !l.indispo), produits) // affichage seulement : la base recalcule
+  const completSeul = toutEstPaiementComplet(lignes.filter((l) => !l.indispo), produits)
   const nbArticles = lignes.filter((l) => !l.indispo).reduce((s, l) => s + (l.mode === 'lot' ? l.quantite * (l.produit?.qte_min_gros || 1) : l.quantite), 0)
 
   const retirer = (l) => {
@@ -184,7 +185,7 @@ export default function PageCommande() {
 
     viderPanier()
     memoriserSuivi(data.code_suivi)
-    setConfirmation({ ...data, telephone: telephoneComplet(form.indicatif, form.numero), prenom: form.prenom.trim(), dateCommande: new Date().toISOString() })
+    setConfirmation({ ...data, telephone: telephoneComplet(form.indicatif, form.numero), prenom: form.prenom.trim(), dateCommande: new Date().toISOString(), complet: completSeul })
     window.scrollTo({ top: 0 })
   }
 
@@ -211,7 +212,7 @@ export default function PageCommande() {
           <p className="cm-merci-ref">
             {referenceCommande(confirmation.numero)}
             {Number(confirmation.montant_avance_requis) > 0
-              ? <> · Avance à payer : {formatKMF(confirmation.montant_avance_requis)} KMF · Reste à la livraison : {formatKMF(confirmation.montant_a_la_livraison)} KMF</>
+              ? <> · {confirmation.complet ? 'À payer avant l\u2019achat' : 'Avance à payer'} : {formatKMF(confirmation.montant_avance_requis)} KMF · {confirmation.complet ? 'Livraison à la réception' : 'Reste à la livraison'} : {formatKMF(confirmation.montant_a_la_livraison)} KMF</>
               : <> · {formatKMF(confirmation.montant_total)} KMF à payer à la livraison</>}
           </p>
 
@@ -219,7 +220,7 @@ export default function PageCommande() {
             <h2>La suite</h2>
             <p>
               {Number(confirmation.montant_avance_requis) > 0
-                ? <>Paie ton avance (voir ci-dessous). Nous t&apos;appelons ensuite au <b>{telephoneLisible(confirmation.telephone)}</b> pour confirmer ta commande : elle ne peut être confirmée qu&apos;une fois l&apos;avance reçue. Garde ton téléphone près de toi.</>
+                ? <>{confirmation.complet ? 'Paie ta commande (voir ci-dessous).' : 'Paie ton avance (voir ci-dessous).'} Nous t&apos;appelons ensuite au <b>{telephoneLisible(confirmation.telephone)}</b> pour confirmer ta commande : elle ne peut être confirmée qu&apos;une fois {confirmation.complet ? 'le paiement reçu' : 'l\u2019avance reçue'}. Garde ton téléphone près de toi.</>
                 : <>Nous t&apos;appelons au <b>{telephoneLisible(confirmation.telephone)}</b> pour confirmer ta commande. Garde ton téléphone près de toi. Rien n&apos;est acheté avant cet appel.</>}
             </p>
             <p className="cm-aide">{texteLivraisonEstimee(confirmation.dateCommande)}</p>
@@ -227,7 +228,7 @@ export default function PageCommande() {
 
           {Number(confirmation.montant_avance_requis) > 0 && (
             <div className="cm-bloc">
-              <h2>Ton avance : {formatKMF(confirmation.montant_avance_requis)} KMF</h2>
+              <h2>{confirmation.complet ? 'À payer avant l\u2019achat' : 'Ton avance'} : {formatKMF(confirmation.montant_avance_requis)} KMF</h2>
               <InstructionsAvance
                 montant={confirmation.montant_avance_requis}
                 reference={referenceCommande(confirmation.numero)}
@@ -308,8 +309,8 @@ export default function PageCommande() {
         {avance > 0 ? (
           <>
             <div><dt>Total</dt><dd>{formatKMF(total)} KMF</dd></div>
-            <div><dt>À payer maintenant (avance)</dt><dd>{formatKMF(avance)} KMF</dd></div>
-            <div className="cm-total"><dt>À payer à la livraison</dt><dd>{formatKMF(Math.max(total - avance, 0))} KMF</dd></div>
+            <div><dt>{completSeul ? 'À payer avant l\u2019achat' : 'À payer maintenant (avance)'}</dt><dd>{formatKMF(avance)} KMF</dd></div>
+            <div className="cm-total"><dt>{completSeul ? 'Livraison à payer à la réception' : 'À payer à la livraison'}</dt><dd>{formatKMF(Math.max(total - avance, 0))} KMF</dd></div>
           </>
         ) : (
           <div className="cm-total"><dt>Total à payer à la livraison</dt><dd>{formatKMF(total)} KMF</dd></div>
@@ -427,8 +428,17 @@ export default function PageCommande() {
               <div>
                 {avance > 0 ? (
                   <>
-                    <b>Avance de {formatKMF(avance)} KMF, puis le reste à la livraison</b>
-                    <span>Tu paies l&apos;avance après ta commande (instructions sur la page suivante). Le reste ({formatKMF(Math.max(total - avance, 0))} KMF) se paie en espèces à la livraison.</span>
+                    {completSeul ? (
+                      <>
+                        <b>Paiement complet à la commande : {formatKMF(avance)} KMF</b>
+                        <span>Tu paies tes articles après ta commande (instructions sur la page suivante). La livraison ({formatKMF(Math.max(total - avance, 0))} KMF) se paie en espèces à la réception.</span>
+                      </>
+                    ) : (
+                      <>
+                        <b>Avance de {formatKMF(avance)} KMF, puis le reste à la livraison</b>
+                        <span>Tu paies l&apos;avance après ta commande (instructions sur la page suivante). Le reste ({formatKMF(Math.max(total - avance, 0))} KMF) se paie en espèces à la livraison.</span>
+                      </>
+                    )}
                   </>
                 ) : (
                   <>
@@ -443,8 +453,8 @@ export default function PageCommande() {
               <label className="cm-comprendre">
                 <input type="checkbox" checked={compris} onChange={(e) => setCompris(e.target.checked)} />
                 <span>
-                  J&apos;ai compris : tant que {NOM_BOUTIQUE} n&apos;a pas acheté mon produit auprès du fournisseur, mon avance est
-                  remboursable si j&apos;annule. Une fois le produit acheté, l&apos;avance ne peut plus être rendue.
+                  J&apos;ai compris : tant que {NOM_BOUTIQUE} n&apos;a pas acheté mon produit auprès du fournisseur, {completSeul ? 'mon paiement' : 'mon avance'} est
+                  remboursable si j&apos;annule. Une fois le produit acheté, {completSeul ? 'il' : 'l\u2019avance'} ne peut plus être rendu{completSeul ? '' : 'e'}.
                   Nous t&apos;appelons toujours avant d&apos;acheter.
                 </span>
               </label>

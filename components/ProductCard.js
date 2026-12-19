@@ -18,6 +18,8 @@ import ProduitImage from '@/components/ProduitImage'
 import { ajouterAuPanier } from '@/lib/cart'
 import { Heart, Check, ShoppingCart } from 'lucide-react'
 import Icone from '@/components/ui/Icone'
+import Etoiles from '@/components/avis/Etoiles'
+import { formatNote, texteNombreAvis } from '@/lib/avis'
 import { formatKMF, prixPieceEnLot } from '@/lib/produit'
 
 import { C } from '@/lib/theme'
@@ -60,12 +62,20 @@ export default function ProductCard({ produit: p, estFavori = false, onToggleFav
           <h3 className="pc-name">{p.nom}</h3>
         </a>
         {p.origine && <div className="pc-origin">Origine : {p.origine}</div>}
+        {p.avis?.nombre > 0 && (
+          <div className="pc-avis" aria-label={`${formatNote(p.avis.moyenne)} sur 5, ${texteNombreAvis(p.avis.nombre)}`}>
+            <Etoiles note={p.avis.moyenne} taille={13} /> <span>({p.avis.nombre})</span>
+          </div>
+        )}
 
         <div className="pc-price-row">
           <span className="pc-price">{formatKMF(p.prix_detail)}</span>
           <span className="pc-currency">KMF</span>
         </div>
 
+        {p.mode_paiement === 'integral' && (
+          <p className="pc-avance">Paiement complet à la commande</p>
+        )}
         {p.mode_paiement === 'avance' && Number(p.avance_unitaire) > 0 && (
           <p className="pc-avance">Avance de {formatKMF(p.avance_unitaire)} KMF par pièce à la commande</p>
         )}
@@ -121,6 +131,7 @@ const css = `
   .pc-price-row { display: flex; align-items: baseline; gap: 4px; }
   .pc-price { font-size: 20px; font-weight: 800; color: ${C.clay}; }
   .pc-currency { font-size: 13px; font-weight: 600; color: ${C.inkSoft}; }
+  .pc-avis { display: flex; align-items: center; gap: 4px; font-size: 13px; color: ${C.inkSoft}; margin: 2px 0 0; }
   .pc-avance { font-size: 13px; color: ${C.inkSoft}; margin: 4px 0 0; line-height: 1.4; }
 
   .pc-gros {

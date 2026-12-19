@@ -20,11 +20,13 @@
 */
 
 import { useState } from 'react'
-import { ArrowLeft, X, Plus, Star, RotateCw, ChevronDown } from 'lucide-react'
+import { ArrowLeft, X, Plus, Star, RotateCw, ChevronDown, Banknote, Wallet, CreditCard } from 'lucide-react'
 import { createClient } from '@/lib/supabase-browser'
 import Icone from '@/components/ui/Icone'
 import ChoixVariantes from '@/components/admin/ChoixVariantes'
 import VariantesProduit from '@/components/admin/VariantesProduit'
+import SectionVideos from '@/components/admin/SectionVideos'
+import { supprimerVideosStockage } from '@/lib/videos'
 import { envoyerPhotoProduit, supprimerPhotosProduit } from '@/lib/photos'
 import { useAuMontage } from '@/lib/hooks'
 import {
@@ -43,7 +45,7 @@ function versFormulaire(p) {
     return {
       nom: '', description: '', categorie: CATEGORIES[0], sous_categorie: '', origine: ORIGINES[0],
       prix_detail: '', avecGros: false, prix_piece_lot: '', qte_min_gros: '',
-      prix_achat: '', actif: true, images: [],
+      prix_achat: '', actif: true, images: [], videos: [],
       mode_paiement: 'livraison', avance_unitaire: '',
     }
   }
@@ -61,10 +63,18 @@ function versFormulaire(p) {
     prix_achat: p.prix_achat ?? '',
     actif: p.actif,
     images: p.images || [],
-    mode_paiement: p.mode_paiement === 'avance' ? 'avance' : 'livraison',
+    videos: p.videos || [],
+    mode_paiement: ['avance', 'integral'].includes(p.mode_paiement) ? p.mode_paiement : 'livraison',
     avance_unitaire: p.avance_unitaire ?? '',
   }
 }
+
+/* Les 3 façons de payer un produit (colonne produits.mode_paiement) */
+const MODES_PAIEMENT = [
+  { valeur: 'livraison', icone: Banknote, titre: 'Paiement à la livraison', texte: 'Le client paie tout à la réception.' },
+  { valeur: 'avance', icone: Wallet, titre: 'Avance', texte: 'Le client paie une partie avant l\u2019achat, le reste à la réception.' },
+  { valeur: 'integral', icone: CreditCard, titre: 'Paiement complet', texte: 'Le client paie tout avant l\u2019achat. La livraison reste payée à la réception.' },
+]
 
 const valeursUniques = (liste) => [...new Set(liste.filter(Boolean))]
 
@@ -94,6 +104,8 @@ export default function FormulaireProduit({ produit, onAnnuler, onEnregistre }) 
   const [envoi, setEnvoi] = useState(false)
   const [idCree, setIdCree] = useState(null)   // produit déjà créé : un nouvel essai le modifie au lieu d'en créer un second
   const idProduit = produit?.id || idCree
+  const [idNouveau] = useState(() => crypto.randomUUID())   // id choisi d'avance : les vidéos sont rangées dans videos/<id>/ avant même la création
+  const [videosRetirees, setVideosRetirees] = useState([])     // fichiers déjà enregistrés qu'on retire : effacés à l'enregistrement
   const [dejaEnregistre, setDejaEnregistre] = useState(false)   // le produit a été enregistré pendant cette session : ses photos sont à garder
 
   /* Photos en cours d'envoi ou en échec : { cle, fichier, etat: 'envoi' | 'erreur' } */
@@ -218,6 +230,8 @@ export default function FormulaireProduit({ produit, onAnnuler, onEnregistre }) 
     if (!dejaEnregistre) {
       const aEffacer = form.images.filter((u) => !(produit?.images || []).includes(u))
       if (aEffacer.length > 0) await supprimerPhotosProduit(supabase, aEffacer).catch(() => {})
+      const videosEnTrop = form.videos.filter((u) => !(produit?.videos || []).includes(u))
+      if (videosEnTrop.length > 0) await supprimerVideosStockage(supabase, videosEnTrop).catch(() => {})
     }
     onAnnuler()
   }
@@ -289,8 +303,9 @@ export default function FormulaireProduit({ produit, onAnnuler, onEnregistre }) 
       prix_achat: form.prix_achat ? Number(form.prix_achat) : null,
       actif: form.actif,
       images: form.images,
-      mode_paiement: avecAvance ? 'avance' : 'livraison',
-      avance_unitaire: avecAvance ? avance : null,   // null en paiement à la livraison
+      videos: form.videos,
+      mode_paiement: form.mode_paiement,
+      avance_unitaire: avecAvance ? avance : null,   // null sauf en mode « avance » (en paiement complet, la base calcule)
     }
 
     let id = idProduit
@@ -298,13 +313,14 @@ export default function FormulaireProduit({ produit, onAnnuler, onEnregistre }) 
       const { error } = await supabase.from('produits').update(payload).eq('id', id)
       if (error) { setErreur('Le produit n\u2019a pas pu être enregistré. Vérifie ta connexion et réessaie.'); setEnvoi(false); return }
     } else {
-      const { data, error } = await supabase.from('produits').insert(payload).select('id').single()
+      const { data, error } = await supabase.from('produits').insert({ ...payload, id: idNouveau }).select('id').single()
       if (error || !data) { setErreur('Le produit n\u2019a pas pu être créé. Vérifie ta connexion et réessaie.'); setEnvoi(false); return }
       id = data.id
       setIdCree(id)
     }
 
     setDejaEnregistre(true)
+    if (videosRetirees.length > 0) await supprimerVideosStockage(supabase, videosRetirees).catch(() => {})
 
     // En modification, on ne touche aux variantes que si les pastilles ont bougé
     const syncVariantes = !produit || variantesModifiees
@@ -398,6 +414,14 @@ export default function FormulaireProduit({ produit, onAnnuler, onEnregistre }) 
           )}
         </ul>
         {photosPleines && <p className="fp-aide">Tu as atteint les {MAX_PHOTOS} photos. Retire-en une pour en ajouter une autre.</p>}
+
+        <SectionVideos
+          videos={form.videos}
+          onChange={(liste) => setForm((f) => ({ ...f, videos: liste }))}
+          dossier={idProduit || idNouveau}
+          originales={produit?.videos || []}
+          onRetireeEnregistree={(url) => setVideosRetirees((l) => [...l, url])}
+        />
       </Etape>
 
       {/* ═══ 2. Informations ═══ */}
@@ -490,17 +514,18 @@ export default function FormulaireProduit({ produit, onAnnuler, onEnregistre }) 
         </div>
 
         <fieldset className="field fp-paiement">
-          <legend className="label">Paiement</legend>
-          <label className="checkbox-row">
-            <input type="radio" name="mode_paiement" checked={!avecAvance}
-              onChange={() => setForm({ ...form, mode_paiement: 'livraison' })} />
-            <span>Paiement à la livraison</span>
-          </label>
-          <label className="checkbox-row">
-            <input type="radio" name="mode_paiement" checked={avecAvance}
-              onChange={() => setForm({ ...form, mode_paiement: 'avance' })} />
-            <span>Avance demandée</span>
-          </label>
+          <legend className="label">Comment le client paie ?</legend>
+          <div className="fp-modes">
+            {MODES_PAIEMENT.map((m) => (
+              <label key={m.valeur} className={`fp-mode ${form.mode_paiement === m.valeur ? 'fp-mode-on' : ''}`}>
+                <input type="radio" name="mode_paiement" className="visually-hidden" checked={form.mode_paiement === m.valeur}
+                  onChange={() => setForm({ ...form, mode_paiement: m.valeur })} />
+                <span className="fp-mode-icone" aria-hidden="true"><Icone icone={m.icone} taille={22} /></span>
+                <span className="fp-mode-titre">{m.titre}</span>
+                <span className="fp-mode-texte">{m.texte}</span>
+              </label>
+            ))}
+          </div>
         </fieldset>
 
         {avecAvance && (
@@ -663,6 +688,18 @@ const css = `
 
   .fp-paiement { border: none; padding: 0; margin: 0 0 16px; min-width: 0; }
   .fp-paiement legend { padding: 0; }
+  .fp-modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .fp-mode {
+    display: flex; flex-direction: column; gap: 4px; padding: 14px; min-height: 44px; border-radius: 10px; cursor: pointer;
+    background: ${C.white}; border: 1.5px solid ${C.line}; color: ${C.inkDeep};
+  }
+  .fp-mode:hover { border-color: ${C.inkSoft}; }
+  .fp-mode:focus-within { outline: 2px solid ${C.ink}; outline-offset: 2px; }
+  .fp-mode-on { border-color: ${C.ink}; background: #eef4f7; box-shadow: inset 0 0 0 1px ${C.ink}; }
+  .fp-mode-icone { display: flex; color: ${C.ink}; }
+  .fp-mode-titre { font-size: 15px; font-weight: 800; line-height: 1.3; }
+  .fp-mode-texte { font-size: 13.5px; color: ${C.inkSoft}; line-height: 1.4; }
+  @media (max-width: 700px) { .fp-modes { grid-template-columns: 1fr; } }
   .fp-aide { font-size: 14px; color: ${C.inkSoft}; margin: 8px 0 0; line-height: 1.45; }
 
   /* ── Réglage fin des combinaisons ── */

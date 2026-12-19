@@ -17,9 +17,10 @@ import Icone from '@/components/ui/Icone'
 import EtatVide from '@/components/ui/EtatVide'
 import { Squelette } from '@/components/ui/Squelette'
 import ProduitImage from '@/components/ProduitImage'
+import CarteTonAvis from '@/components/avis/CarteTonAvis'
 import FriseCommande from '@/components/commande/FriseCommande'
 import InstructionsAvance from '@/components/commande/InstructionsAvance'
-import { avanceEnAttente, avanceReste, resteALaLivraison, remboursementReste } from '@/lib/avance'
+import { avanceEnAttente, avanceEstPaiementComplet, avanceReste, resteALaLivraison, remboursementReste } from '@/lib/avance'
 import { formatKMF, libelleVariante } from '@/lib/produit'
 import {
   ETAPES, STATUTS_COMMANDE, referenceCommande, formatDate, labelIle,
@@ -160,7 +161,7 @@ export default function PageSuivi() {
           </p>
           {aPayer && (
             <div className="sv-montant">
-              <span>{avecAvance ? 'Reste à payer à la livraison' : 'À payer à la livraison'}</span>
+              <span>{avanceEstPaiementComplet(commande) ? 'Livraison à payer à la réception' : avecAvance ? 'Reste à payer à la livraison' : 'À payer à la livraison'}</span>
               <b>{formatKMF(resteALaLivraison(commande))} KMF</b>
             </div>
           )}
@@ -194,9 +195,9 @@ export default function PageSuivi() {
 
         {avanceEnAttente(commande) && (
           <section className="sv-doree" aria-labelledby="t-avance">
-            <h2 id="t-avance">Avance en attente : reste {formatKMF(avanceReste(commande))} KMF</h2>
+            <h2 id="t-avance">{avanceEstPaiementComplet(commande) ? 'Paiement en attente' : 'Avance en attente'} : reste {formatKMF(avanceReste(commande))} KMF</h2>
             <p>
-              Ta commande sera confirmée dès que l&apos;avance est reçue en entier. Rien n&apos;est acheté avant.
+              Ta commande sera confirmée dès que {avanceEstPaiementComplet(commande) ? 'le paiement est reçu' : 'l\u2019avance est reçue'} en entier. Rien n&apos;est acheté avant.
             </p>
             <InstructionsAvance montant={avanceReste(commande)} reference={referenceCommande(commande.numero)} />
           </section>
@@ -216,6 +217,8 @@ export default function PageSuivi() {
             Nous te contactons pour te proposer une solution.
           </p>
         )}
+
+        {commande.statut === 'livree' && <CarteTonAvis codeSuivi={code} />}
 
         <div className="sv-grille">
           {/* ── La frise ── */}

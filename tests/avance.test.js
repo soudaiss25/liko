@@ -107,3 +107,41 @@ describe('Réglages et textes', () => {
     expect(messageErreurCommande({ message: code })).toMatch(motif)
   })
 })
+
+import { paiementDe, paiementParPiece, toutEstPaiementComplet, avanceEstPaiementComplet } from '@/lib/avance'
+
+describe('paiement complet à la commande', () => {
+  const tshirt = { id: 'tshirt', mode_paiement: 'integral', avance_unitaire: null, prix_detail: 4000, prix_gros: 30000, qte_min_gros: 10 }
+
+  it('le mode de paiement d\u2019un produit', () => {
+    expect(paiementDe(tshirt)).toBe('integral')
+    expect(paiementDe(robe)).toBe('avance')
+    expect(paiementDe(sac)).toBe('livraison')
+    expect(paiementDe({ mode_paiement: 'avance', avance_unitaire: null })).toBe('livraison')
+  })
+  it('paiement par pièce : tout le prix, l\u2019avance plafonnée, ou rien', () => {
+    expect(paiementParPiece(tshirt, 4000)).toBe(4000)
+    expect(paiementParPiece(tshirt, 3000)).toBe(3000)      // prix de gros : la pièce en lot
+    expect(paiementParPiece(bijou, 2000)).toBe(2000)       // avance 3000 plafonnée au prix de la pièce
+    expect(paiementParPiece(robe, 2500)).toBe(500)
+    expect(paiementParPiece(sac, 4000)).toBe(0)
+  })
+  it('2 pièces à 4 000 KMF : 8 000 KMF à payer avant l\u2019achat', () => {
+    expect(avanceEstimee([{ id: 'tshirt', mode: 'unite', quantite: 2 }], { tshirt })).toBe(8000)
+  })
+  it('un lot est payé en entier : 1 lot de 10 = 30 000 KMF', () => {
+    expect(avanceEstimee([{ id: 'tshirt', mode: 'lot', quantite: 1 }], { tshirt })).toBe(30000)
+  })
+  it('mélange avec un produit à avance : les deux s\u2019additionnent', () => {
+    const lignes = [{ id: 'tshirt', mode: 'unite', quantite: 1 }, { id: 'robe', mode: 'unite', quantite: 2 }]
+    expect(avanceEstimee(lignes, { tshirt, robe })).toBe(4000 + 1000)
+    expect(toutEstPaiementComplet(lignes, { tshirt, robe })).toBe(false)
+    expect(toutEstPaiementComplet([lignes[0]], { tshirt, robe })).toBe(true)
+    expect(toutEstPaiementComplet([{ id: 'sac', mode: 'unite', quantite: 1 }], { sac })).toBe(false)
+  })
+  it('une commande déjà passée : l\u2019avance couvre tous les articles hors livraison', () => {
+    expect(avanceEstPaiementComplet({ montant_total: 8500, montant_livraison: 500, montant_avance_requis: 8000 })).toBe(true)
+    expect(avanceEstPaiementComplet({ montant_total: 8500, montant_livraison: 500, montant_avance_requis: 1000 })).toBe(false)
+    expect(avanceEstPaiementComplet({ montant_total: 8500, montant_livraison: 500, montant_avance_requis: 0 })).toBe(false)
+  })
+})

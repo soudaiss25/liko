@@ -13,7 +13,9 @@ export async function generateMetadata({ params }) {
   const avance = p.mode_paiement === 'avance' && Number(p.avance_unitaire) > 0
     ? Math.round(Math.min(Number(p.avance_unitaire), Number(p.prix_detail)))
     : 0
-  const paiement = avance > 0 ? `Avance : ${formatKMF(avance)} KMF par pièce, reste à la livraison.` : 'Paiement à la livraison.'
+  const paiement = p.mode_paiement === 'integral'
+    ? 'Paiement complet à la commande, livraison payée à la réception.'
+    : avance > 0 ? `Avance : ${formatKMF(avance)} KMF par pièce, reste à la livraison.` : 'Paiement à la livraison.'
   const description = (p.description || `${p.nom} à ${formatKMF(p.prix_detail)} KMF, livré sur les 3 îles des Comores. ${paiement}`).slice(0, 160)
   const image = Array.isArray(p.images) && p.images[0] ? p.images[0] : null
   return {

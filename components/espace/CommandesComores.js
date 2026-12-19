@@ -18,7 +18,7 @@ import ProduitImage from '@/components/ProduitImage'
 import Icone from '@/components/ui/Icone'
 import EtatVide from '@/components/ui/EtatVide'
 import BlocPaiements from '@/components/commande/BlocPaiements'
-import { avanceEnAttente, avanceNette, remboursementReste } from '@/lib/avance'
+import { avanceEnAttente, avanceEstPaiementComplet, avanceNette, remboursementReste } from '@/lib/avance'
 import { formatKMF, normaliserTexte, libelleVariante } from '@/lib/produit'
 import { dateLocale, formatDateCourte, referenceEnvoi } from '@/lib/envois'
 import {
@@ -172,7 +172,7 @@ function CarteCommande({ commande: c, onOuvrir }) {
         <b className="cc-ref">{referenceCommande(c.numero)}</b>
         <span className={`badge badge-${statut.ton}`}>{statut.label}</span>
         {relancee && <span className="badge badge-or"><Icone icone={Bell} taille={16} /> Relancée</span>}
-        {avanceEnAttente(c) && <span className="badge badge-or">Avance en attente</span>}
+        {avanceEnAttente(c) && <span className="badge badge-or">{avanceEstPaiementComplet(c) ? 'Paiement en attente' : 'Avance en attente'}</span>}
         {remboursementReste(c) > 0 && <span className="badge badge-rouge">À rembourser</span>}
       </span>
       <span className="cc-ligne cc-fort">

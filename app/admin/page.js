@@ -16,17 +16,19 @@
 */
 
 import { useState } from 'react'
-import { LayoutDashboard, ClipboardList, Package, Users, Lock, ExternalLink } from 'lucide-react'
+import { LayoutDashboard, ClipboardList, Package, Users, Lock, ExternalLink, Star } from 'lucide-react'
 import { createClient } from '@/lib/supabase-browser'
 import Icone from '@/components/ui/Icone'
 import { ChargementListe } from '@/components/ui/Squelette'
 import { useGardeAcces } from '@/lib/garde'
 import { supprimerPhotosProduit } from '@/lib/photos'
+import { supprimerVideosStockage } from '@/lib/videos'
 import { calculerVentes } from '@/lib/ventes'
 import Dashboard from '@/components/admin/Dashboard'
 import ListeProduits, { FILTRES_VIDES } from '@/components/admin/ListeProduits'
 import FormulaireProduit from '@/components/admin/FormulaireProduit'
 import Collaborateurs from '@/components/admin/Collaborateurs'
+import Avis from '@/components/admin/Avis'
 import Commandes from '@/components/admin/Commandes'
 
 import { C } from '@/lib/theme'
@@ -47,6 +49,7 @@ export default function Admin() {
   const [items, setItems] = useState([])
   const [chargementDonnees, setChargementDonnees] = useState(true)
   const [alerteDonnees, setAlerteDonnees] = useState('')
+  const [avisEnAttente, setAvisEnAttente] = useState(0) // pastille de l'onglet Avis
   const [succes, setSucces] = useState('') // message après un enregistrement de produit
 
   /* ── Navigation ── */
@@ -78,7 +81,13 @@ export default function Admin() {
     setChargementDonnees(false)
   }
 
-  useAuMontage(() => { if (autorise) chargerDonnees() }, [autorise])
+  /* Nombre d'avis qui attendent ta validation (si la liste ne se charge pas, on n'affiche simplement pas de pastille) */
+  const chargerNbAvis = async () => {
+    const { data, error } = await supabase.rpc('avis_admin', { p_statut: 'en_attente' })
+    setAvisEnAttente(!error && Array.isArray(data) ? data.length : 0)
+  }
+
+  useAuMontage(() => { if (autorise) { chargerDonnees(); chargerNbAvis() } }, [autorise])
 
   /* Nombre de commandes qui attendent ton appel de confirmation (pastille sur l'onglet) */
   const aConfirmer = commandes.filter((c) => c.statut === 'recue').length
@@ -123,6 +132,7 @@ export default function Admin() {
       return
     }
     await supprimerPhotosProduit(supabase, p.images || [])
+    await supprimerVideosStockage(supabase, p.videos || []).catch(() => {})
     chargerDonnees()
   }
 
@@ -211,6 +221,14 @@ export default function Admin() {
             >
               <Icone icone={Users} taille={18} /> Collaborateurs
             </button>
+            <button
+              onClick={() => allerA('avis')}
+              aria-current={ongletActif === 'avis' ? 'page' : undefined}
+              className={`admin-tab ${ongletActif === 'avis' ? 'admin-tab-on' : ''}`}
+            >
+              <Icone icone={Star} taille={18} /> Avis
+              {avisEnAttente > 0 && <span className="admin-tab-nb admin-tab-alerte">{avisEnAttente}</span>}
+            </button>
           </div>
         </nav>
       </header>
@@ -224,7 +242,9 @@ export default function Admin() {
           </p>
         )}
 
-        {vue === 'collaborateurs' ? (
+        {vue === 'avis' ? (
+          <Avis onChange={chargerNbAvis} />
+        ) : vue === 'collaborateurs' ? (
           <Collaborateurs />
         ) : vue === 'commandes' ? (
           <Commandes onChange={chargerDonnees} />

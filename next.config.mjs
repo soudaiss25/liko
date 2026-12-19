@@ -20,6 +20,8 @@ function politiqueContenu() {
   const directives = [
     `default-src 'self'`,
     `img-src 'self' data: blob:${supabaseHttp}`,
+    // Vidéos des produits (fichiers du stockage) ; blob: sert à lire la durée d'une vidéo avant de l'envoyer
+    `media-src 'self' blob:${supabaseHttp}`,
     // En développement, Next utilise un WebSocket local pour recharger la page
     `connect-src 'self'${supabaseHttp}${supabaseWs}${enDeveloppement ? ' ws://localhost:* http://localhost:*' : ''}`,
     // 'unsafe-inline' : Next injecte de petits scripts dans la page. 'unsafe-eval' seulement en développement.

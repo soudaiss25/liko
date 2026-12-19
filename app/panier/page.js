@@ -12,7 +12,7 @@ import EtatVide, { EtatErreur } from '@/components/ui/EtatVide'
 import { ChargementListe } from '@/components/ui/Squelette'
 import { getPanier, modifierQuantite, retirerDuPanier, problemeLigne } from '@/lib/cart'
 import { libelleVariante } from '@/lib/produit'
-import { avanceEstimee } from '@/lib/avance'
+import { avanceEstimee, toutEstPaiementComplet } from '@/lib/avance'
 import { C } from '@/lib/theme'
 
 export default function Panier() {
@@ -103,6 +103,7 @@ export default function Panier() {
   const total = lignesValides.reduce((sum, l) => sum + prixLigne(l), 0)
   const nbArticles = lignesValides.reduce((sum, l) => sum + nbPiecesLigne(l), 0)
   const avance = avanceEstimee(lignesValides, produits) // affichage seulement : la base recalcule
+  const completSeul = toutEstPaiementComplet(lignesValides, produits)
 
   return (
     <div className="app">
@@ -234,14 +235,14 @@ export default function Panier() {
                 {avance > 0 && (
                   <div className="summary-avance">
                     <div className="summary-row">
-                      <span>À payer maintenant (avance)</span>
+                      <span>{completSeul ? 'À payer avant l\u2019achat' : 'À payer maintenant (avance)'}</span>
                       <b>{avance.toLocaleString('fr-FR')} KMF</b>
                     </div>
                     <div className="summary-row">
                       <span>À payer à la livraison</span>
                       <b>{Math.max(total - avance, 0).toLocaleString('fr-FR')} KMF</b>
                     </div>
-                    <p className="checkout-note">L&apos;avance est expliquée avant de valider ta commande.</p>
+                    <p className="checkout-note">{completSeul ? 'Le paiement' : 'L\u2019avance'} est expliqué avant de valider ta commande.</p>
                   </div>
                 )}
 
@@ -266,7 +267,7 @@ export default function Panier() {
 
                 <div className="summary-trust">
                   <div><Icone icone={Truck} /> Livraison sur les 3 îles</div>
-                  <div><Icone icone={Banknote} /> {avance > 0 ? 'Avance pour certains produits, reste à la livraison' : 'Paiement à la livraison'}</div>
+                  <div><Icone icone={Banknote} /> {completSeul ? 'Paiement complet à la commande, livraison payée à la réception' : avance > 0 ? 'Avance pour certains produits, reste à la livraison' : 'Paiement à la livraison'}</div>
                 </div>
               </div>
             </div>

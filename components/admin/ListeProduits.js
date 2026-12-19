@@ -206,6 +206,7 @@ export default function ListeProduits({
                     </span>
                     {(!p.images || p.images.length === 0) && <span className="lp-sans-photo">Sans photo</span>}
                     {p.mode_paiement === 'avance' && <Badge ton="or">Avance {formatKMF(p.avance_unitaire)} KMF</Badge>}
+                    {p.mode_paiement === 'integral' && <Badge ton="or">Paiement complet</Badge>}
                   </div>
                 </div>
 
