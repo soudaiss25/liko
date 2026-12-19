@@ -19,6 +19,12 @@ test('1. Un client commande et suit sa commande', async ({ page }) => {
   await sansDebordement(page)
   await carte.click()
 
+  // Produit à tailles / couleurs : le client choisit d'abord (depuis la mission 17, le bouton ne se bloque plus, il alerte)
+  await page.waitForLoadState('networkidle') // les tailles et couleurs arrivent après le produit
+  for (const groupe of ['Taille', 'Pointure', 'Couleur']) {
+    const pastilles = page.getByRole('group', { name: groupe }).getByRole('button')
+    if (await pastilles.count()) await pastilles.first().click()
+  }
   await page.getByRole('button', { name: 'Ajouter au panier' }).click()
   await expect(page.getByText('Ajouté au panier')).toBeVisible()
 

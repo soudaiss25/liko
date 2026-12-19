@@ -80,7 +80,7 @@ test.describe('Création de produits avec tailles, couleurs et photos', () => {
     /* ── 1. T-shirt : S, M, L × Noir, Blanc, 8 photos ── */
     const debutTshirt = Date.now()
     await page.getByRole('button', { name: /Ajouter un produit/ }).click()
-    await page.locator('input[type=file]').setInputFiles(photos(8))
+    await page.locator('input[type=file][accept^="image"]').setInputFiles(photos(8))
     await expect(page.getByText('8/15 photos')).toBeVisible({ timeout: 60_000 })
     await page.locator('#nom').fill('E2E T-shirt')
     for (const t of ['S', 'M', 'L', 'Noir', 'Blanc']) await page.getByRole('button', { name: t, exact: true }).click()
@@ -99,7 +99,7 @@ test.describe('Création de produits avec tailles, couleurs et photos', () => {
     /* ── 2. Chaussures : pointures 40 à 43, 3 photos ── */
     const debutChaussures = Date.now()
     await page.getByRole('button', { name: /Ajouter un produit/ }).click()
-    await page.locator('input[type=file]').setInputFiles(photos(3))
+    await page.locator('input[type=file][accept^="image"]').setInputFiles(photos(3))
     await expect(page.getByText('3/15 photos')).toBeVisible({ timeout: 60_000 })
     await page.locator('#nom').fill('E2E Chaussures')
     await page.locator('#categorie').selectOption('Chaussures')
@@ -155,9 +155,9 @@ test.describe('Création de produits avec tailles, couleurs et photos', () => {
     await seConnecter(page, 'ADMIN')
     await allerAuxProduits(page)
     await page.getByRole('button', { name: /Ajouter un produit/ }).click()
-    await page.locator('input[type=file]').setInputFiles(photos(15))
+    await page.locator('input[type=file][accept^="image"]').setInputFiles(photos(15))
     await expect(page.getByText('15/15 photos')).toBeVisible({ timeout: 120_000 })
-    await expect(page.locator('input[type=file]')).toHaveCount(0) // plus de place : le bouton « Ajouter » disparaît
+    await expect(page.locator('input[type=file][accept^="image"]')).toHaveCount(0) // plus de place : le bouton « Ajouter » disparaît
     await expect(page.getByText('Principale', { exact: true })).toHaveCount(1)
     await page.getByRole('button', { name: 'Mettre la photo 5 en principale' }).click()
     await expect(page.getByText('Principale', { exact: true })).toHaveCount(1)
