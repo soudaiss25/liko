@@ -30,6 +30,7 @@ import { useAuMontage } from '@/lib/hooks'
 import {
   CATEGORIES, ORIGINES, sousCategoriesDe, formatKMF, prixPieceEnLot,
   modeTailles, combinaisonsVariantes, planVariantes, variantesAnciennes,
+  ordonnerValeurs, taillesProposees, COULEURS_COURANTES,
 } from '@/lib/produit'
 import { C } from '@/lib/theme'
 
@@ -119,8 +120,9 @@ export default function FormulaireProduit({ produit, onAnnuler, onEnregistre }) 
       setErreurVariantes(true)
     } else {
       const dispo = (data || []).filter((v) => v.disponible)
-      const t = valeursUniques(dispo.map((v) => v.taille))
-      const c = valeursUniques(dispo.map((v) => v.couleur))
+      // La base ne garantit pas l'ordre des lignes : on remet les pastilles dans l'ordre des listes
+      const t = ordonnerValeurs(valeursUniques(dispo.map((v) => v.taille)), taillesProposees(produit.categorie))
+      const c = ordonnerValeurs(valeursUniques(dispo.map((v) => v.couleur)), COULEURS_COURANTES.map((x) => x.nom))
       setTailles(t); setCouleurs(c); setInitiales({ tailles: t, couleurs: c })
       // Anciennes lignes (taille seule / couleur seule) : un simple « Enregistrer » les transforme en combinaisons
       if (variantesAnciennes(data || [])) setVariantesModifiees(true)

@@ -180,3 +180,12 @@ describe('anciennes données : tailles et couleurs en lignes séparées', () => 
     expect(plan.aRetirer.map((v) => v.id).sort()).toEqual(['1', '2', '3'])
   })
 })
+
+import { ordonnerValeurs } from '@/lib/produit'
+
+describe('ordonnerValeurs', () => {
+  it("remet les choix dans l'ordre de la liste, les ajouts à la main à la fin", () => {
+    expect(ordonnerValeurs(['M', '4 ans', 'S'], ['XS', 'S', 'M', 'L'])).toEqual(['S', 'M', '4 ans'])
+    expect(ordonnerValeurs(['blanc', 'Noir'], ['Noir', 'Blanc'])).toEqual(['Noir', 'blanc'])
+  })
+})

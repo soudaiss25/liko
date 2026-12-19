@@ -13,7 +13,7 @@ import { Plus } from 'lucide-react'
 import Icone from '@/components/ui/Icone'
 import Pastille, { CssPastille } from '@/components/ui/Pastille'
 import {
-  COULEURS_COURANTES, codeCouleur, modeTailles, taillesProposees, titreTailles, resumeCombinaisons,
+  COULEURS_COURANTES, codeCouleur, modeTailles, taillesProposees, titreTailles, resumeCombinaisons, ordonnerValeurs,
 } from '@/lib/produit'
 import { C } from '@/lib/theme'
 
@@ -122,7 +122,10 @@ export default function ChoixVariantes({ categorie, tailles, couleurs, onTailles
         couleurDe={codeCouleur}
       />
 
-      <p className="cv-resume" role="status" aria-live="polite">{resumeCombinaisons(taillesActives, couleurs)}</p>
+      <p className="cv-resume" role="status" aria-live="polite">{resumeCombinaisons(
+        ordonnerValeurs(taillesActives, taillesProposees(categorie)),
+        ordonnerValeurs(couleurs, COULEURS_COURANTES.map((c) => c.nom)),
+      )}</p>
     </div>
   )
 }
