@@ -13,7 +13,7 @@ import { Squelette } from '@/components/ui/Squelette'
 import { Play, Heart, Check, Minus, Plus, Truck, Banknote, PackageX, RotateCcw, MessageCircle } from 'lucide-react'
 import { ajouterAuPanier } from '@/lib/cart'
 import Pastille, { CssPastille } from '@/components/ui/Pastille'
-import { formatKMF, phraseQuantiteGroupee, codeCouleur, variantesAnciennes } from '@/lib/produit'
+import { formatKMF, phraseQuantiteGroupee, codeCouleur, variantesAnciennes, libellePublic } from '@/lib/produit'
 import { paiementDe, paiementParPiece } from '@/lib/avance'
 import { estFichierVideo, siteDuLien } from '@/lib/videos'
 import { ResumeAvis, SectionAvis } from '@/components/avis/AvisClients'
@@ -59,7 +59,7 @@ export default function FicheProduit() {
       setChargement(true)
       const { data: p } = await supabase.from('produits')
         // Colonnes listées une à une : jamais de prix d'achat côté visiteur
-        .select('id, nom, description, categorie, sous_categorie, origine, prix_detail, prix_gros, qte_min_gros, mode_paiement, avance_unitaire, actif, images, videos')
+        .select('id, nom, description, categorie, sous_categorie, origine, prix_detail, prix_gros, qte_min_gros, mode_paiement, avance_unitaire, actif, images, videos, public_cible')
         .eq('id', id)
         .single()
       setProduit(p)
@@ -281,7 +281,12 @@ export default function FicheProduit() {
 
           {/* ── Infos ── */}
           <div className="info-col">
-            {produit.origine && <div className="info-origin">Origine : {produit.origine}</div>}
+            {(produit.origine || produit.public_cible) && (
+              <div className="info-origin">
+                {produit.public_cible && <span className="badge-public">{libellePublic(produit.public_cible)}</span>}
+                {produit.origine && <>Origine : {produit.origine}</>}
+              </div>
+            )}
             <h1 className="info-title">{produit.nom}</h1>
 
             <div className="info-price-row">
@@ -498,6 +503,7 @@ const css = `
   .info-origin { font-size: 14px; color: ${C.inkSoft}; margin-bottom: 8px; }
   .info-title { font-size: 24px; font-weight: 800; color: ${C.inkDeep}; margin: 0 0 12px; line-height: 1.25; overflow-wrap: anywhere; }
 
+  .badge-public { display: inline-block; background: ${C.sand}; border: 1px solid ${C.line}; color: ${C.inkDeep}; font-size: 13px; font-weight: 700; padding: 2px 10px; border-radius: 12px; margin-right: 8px; }
   .info-price-row { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
   .info-price { font-size: 32px; font-weight: 800; color: ${C.clay}; }
   .info-currency { font-size: 16px; font-weight: 600; color: ${C.inkSoft}; }

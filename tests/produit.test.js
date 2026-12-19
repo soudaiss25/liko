@@ -189,3 +189,38 @@ describe('ordonnerValeurs', () => {
     expect(ordonnerValeurs(['blanc', 'Noir'], ['Noir', 'Blanc'])).toEqual(['Noir', 'blanc'])
   })
 })
+
+import { correspondAuPublic, publicDepuisAdresse, categorieAvecPublic, libellePublic } from '@/lib/produit'
+
+describe('« Pour qui ? »', () => {
+  const femme = { public_cible: 'femme' }, homme = { public_cible: 'homme' }, enfant = { public_cible: 'enfant' }
+  const mixte = { public_cible: 'mixte' }, aucun = { public_cible: null }
+  it('un produit Mixte sort dans Femme et dans Homme, pas dans Enfant', () => {
+    expect(correspondAuPublic(mixte, 'femme')).toBe(true)
+    expect(correspondAuPublic(mixte, 'homme')).toBe(true)
+    expect(correspondAuPublic(mixte, 'enfant')).toBe(false)
+  })
+  it('chaque public ne montre que le sien', () => {
+    expect(correspondAuPublic(femme, 'femme')).toBe(true)
+    expect(correspondAuPublic(femme, 'homme')).toBe(false)
+    expect(correspondAuPublic(homme, 'homme')).toBe(true)
+    expect(correspondAuPublic(enfant, 'enfant')).toBe(true)
+    expect(correspondAuPublic(enfant, 'femme')).toBe(false)
+  })
+  it('« Tout » montre tout, un produit non précisé n\u2019apparaît que dans Tout', () => {
+    expect(correspondAuPublic(aucun, 'tout')).toBe(true)
+    expect(correspondAuPublic(aucun, 'femme')).toBe(false)
+    expect(correspondAuPublic(femme, undefined)).toBe(true)
+  })
+  it('l\u2019adresse ?pour= ne laisse passer que les valeurs connues', () => {
+    expect(publicDepuisAdresse('femme')).toBe('femme')
+    expect(publicDepuisAdresse('mixte')).toBe('tout')
+    expect(publicDepuisAdresse('<script>')).toBe('tout')
+    expect(publicDepuisAdresse(null)).toBe('tout')
+  })
+  it('catégories concernées et libellés', () => {
+    expect(categorieAvecPublic('Vêtements')).toBe(true)
+    expect(categorieAvecPublic('Maison')).toBe(false)
+    expect(libellePublic('enfant')).toBe('Enfant')
+  })
+})

@@ -30,7 +30,7 @@ import { supprimerVideosStockage } from '@/lib/videos'
 import { envoyerPhotoProduit, supprimerPhotosProduit } from '@/lib/photos'
 import { useAuMontage } from '@/lib/hooks'
 import {
-  CATEGORIES, ORIGINES, sousCategoriesDe, formatKMF, prixPieceEnLot,
+  CATEGORIES, ORIGINES, sousCategoriesDe, PUBLICS, categorieAvecPublic, formatKMF, prixPieceEnLot,
   modeTailles, combinaisonsVariantes, planVariantes, variantesAnciennes,
   ordonnerValeurs, taillesProposees, COULEURS_COURANTES,
 } from '@/lib/produit'
@@ -43,7 +43,7 @@ const ENVOIS_SIMULTANES = 3   // photos envoyées en même temps (assez vite, sa
 function versFormulaire(p) {
   if (!p) {
     return {
-      nom: '', description: '', categorie: CATEGORIES[0], sous_categorie: '', origine: ORIGINES[0],
+      nom: '', description: '', categorie: CATEGORIES[0], sous_categorie: '', public_cible: '', origine: ORIGINES[0],
       prix_detail: '', avecGros: false, prix_piece_lot: '', qte_min_gros: '',
       prix_achat: '', actif: true, images: [], videos: [],
       mode_paiement: 'livraison', avance_unitaire: '',
@@ -54,6 +54,7 @@ function versFormulaire(p) {
     description: p.description || '',
     categorie: p.categorie || CATEGORIES[0],
     sous_categorie: p.sous_categorie || '',
+    public_cible: p.public_cible || '',
     origine: p.origine || ORIGINES[0],
     prix_detail: p.prix_detail ?? '',
     avecGros: !!p.prix_gros,
@@ -148,7 +149,7 @@ export default function FormulaireProduit({ produit, onAnnuler, onEnregistre }) 
 
   /* Quand la catégorie change, on le dit au lieu d'effacer en silence */
   const changerCategorie = (categorie) => {
-    setForm((f) => ({ ...f, categorie, sous_categorie: '' }))
+    setForm((f) => ({ ...f, categorie, sous_categorie: '', public_cible: categorieAvecPublic(categorie) ? f.public_cible : '' }))
     if (tailles.length > 0) {
       setTailles([])
       setVariantesModifiees(true)
@@ -296,6 +297,7 @@ export default function FormulaireProduit({ produit, onAnnuler, onEnregistre }) 
       description: form.description.trim() || null,
       categorie: form.categorie,
       sous_categorie: form.sous_categorie || null,
+      public_cible: categorieAvecPublic(form.categorie) ? (form.public_cible || null) : null,
       origine: form.origine,
       prix_detail: prixUnite,
       prix_gros: form.avecGros ? totalLot : null,       // TOTAL du lot en base
@@ -456,6 +458,21 @@ export default function FormulaireProduit({ produit, onAnnuler, onEnregistre }) 
             </select>
           </div>
         </div>
+
+        {categorieAvecPublic(form.categorie) && (
+          <div className="field" role="group" aria-label="Pour qui ?">
+            <span className="label">Pour qui ?</span>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              {PUBLICS.map((o) => (
+                <button key={o.valeur} type="button" aria-pressed={form.public_cible === o.valeur}
+                  onClick={() => setForm({ ...form, public_cible: form.public_cible === o.valeur ? '' : o.valeur })}
+                  className={`fp-public ${form.public_cible === o.valeur ? 'fp-public-on' : ''}`}>
+                  {o.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
 
         {sousCategories.length > 0 && (
           <div className="field">
@@ -689,6 +706,8 @@ const css = `
   .fp-paiement { border: none; padding: 0; margin: 0 0 16px; min-width: 0; }
   .fp-paiement legend { padding: 0; }
   .fp-modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .fp-public { min-height: 44px; padding: 0 18px; border-radius: 22px; border: 1.5px solid ${C.line}; background: ${C.white}; color: ${C.inkDeep}; font-family: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+  .fp-public-on { background: ${C.ink}; border-color: ${C.ink}; color: ${C.white}; }
   .fp-mode {
     display: flex; flex-direction: column; gap: 4px; padding: 14px; min-height: 44px; border-radius: 10px; cursor: pointer;
     background: ${C.white}; border: 1.5px solid ${C.line}; color: ${C.inkDeep};

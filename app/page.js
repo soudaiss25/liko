@@ -10,12 +10,13 @@ import BarreNavMobile from '@/components/BarreNavMobile'
 import Icone from '@/components/ui/Icone'
 import EtatVide, { EtatErreur } from '@/components/ui/EtatVide'
 import { Squelette } from '@/components/ui/Squelette'
-import { normaliserTexte, CATEGORIES as CATEGORIES_PRODUIT, sousCategoriesDe } from '@/lib/produit'
+import { normaliserTexte, CATEGORIES as CATEGORIES_PRODUIT, sousCategoriesDe, correspondAuPublic, publicDepuisAdresse } from '@/lib/produit'
 import { DELAI_LIVRAISON } from '@/lib/config'
 import { C } from '@/lib/theme'
 import { useAuMontage } from '@/lib/hooks'
 
 const CATEGORIES = ['Tout', ...CATEGORIES_PRODUIT]
+const PUBLICS_ONGLETS = [{ valeur: 'tout', label: 'Tout' }, { valeur: 'femme', label: 'Femme' }, { valeur: 'homme', label: 'Homme' }, { valeur: 'enfant', label: 'Enfant' }]
 
 export default function Catalogue() {
   const supabase = createClient()
@@ -28,6 +29,16 @@ export default function Catalogue() {
   const [categorie, setCategorie] = useState('Tout')
   const [sousCategorie, setSousCategorie] = useState('Tout')
   const [recherche, setRecherche] = useState('')
+  const [pour, setPour] = useState('tout')
+
+  /* « Pour qui ? » se lit dans l'adresse (/?pour=femme) : on peut envoyer un lien direct sur WhatsApp */
+  useAuMontage(() => { setPour(publicDepuisAdresse(new URLSearchParams(window.location.search).get('pour'))) })
+  const choisirPublic = (valeur) => {
+    setPour(valeur)
+    const adresse = new URL(window.location.href)
+    if (valeur === 'tout') adresse.searchParams.delete('pour'); else adresse.searchParams.set('pour', valeur)
+    window.history.replaceState(null, '', adresse)
+  }
 
   useEffect(() => {
     const chargerUser = async () => {
@@ -43,7 +54,7 @@ export default function Catalogue() {
     const { data, error } = await supabase
       .from('produits')
       // Colonnes listées une à une : le prix d'achat ne doit JAMAIS arriver chez le visiteur
-      .select('id, nom, description, categorie, sous_categorie, origine, prix_detail, prix_gros, qte_min_gros, mode_paiement, avance_unitaire, images, created_at')
+      .select('id, nom, description, categorie, sous_categorie, public_cible, origine, prix_detail, prix_gros, qte_min_gros, mode_paiement, avance_unitaire, images, created_at')
       .eq('actif', true)
       .order('created_at', { ascending: false })
     if (!error && data) setProduits(data)
@@ -71,7 +82,7 @@ export default function Catalogue() {
     const matchCat = categorie === 'Tout' || p.categorie === categorie
     const matchRecherche = !q || normaliserTexte(`${p.nom} ${p.description || ''}`).includes(q)
     const matchSous = sousCategorie === 'Tout' || p.sous_categorie === sousCategorie
-    return matchCat && matchSous && matchRecherche
+    return matchCat && matchSous && matchRecherche && correspondAuPublic(p, pour)
   })
 
   const sousCategories = sousCategoriesDe(categorie)
@@ -81,7 +92,11 @@ export default function Catalogue() {
   const allerAuxProduits = () =>
     document.getElementById('produits')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 
-  const reinitialiser = () => { setRecherche(''); setCategorie('Tout'); setSousCategorie('Tout') }
+  const reinitialiser = () => { setRecherche(''); setCategorie('Tout'); setSousCategorie('Tout'); choisirPublic('tout') }
+  const titrePublic = PUBLICS_ONGLETS.find((o) => o.valeur === pour)?.label
+
+  const base = categorie === 'Tout' ? '' : sousCategorie !== 'Tout' ? `${categorie} · ${sousCategorie}` : categorie
+  const titreSection = [base, pour !== 'tout' ? titrePublic : ''].filter(Boolean).join(' · ') || 'Tous les produits'
 
   return (
     <div className="app">
@@ -91,6 +106,14 @@ export default function Catalogue() {
 
       {/* ════════ CATÉGORIES ════════ */}
       <nav className="catrail" aria-label="Catégories">
+        <div className="catrail-inner catrail-public" role="group" aria-label="Pour qui ?">
+          {PUBLICS_ONGLETS.map((o) => (
+            <button key={o.valeur} onClick={() => choisirPublic(o.valeur)} aria-pressed={pour === o.valeur}
+              className={`catpublic ${pour === o.valeur ? 'catpublic-on' : ''}`}>
+              {o.label}
+            </button>
+          ))}
+        </div>
         <div className="catrail-inner">
           {CATEGORIES.map((cat) => (
             <button key={cat} onClick={() => choisirCategorie(cat)}
@@ -134,7 +157,7 @@ export default function Catalogue() {
         {/* ════════ EN-TÊTE SECTION ════════ */}
         <div className="section-head" id="produits">
           <h2 className="section-title">
-            {recherche ? `Résultats pour « ${recherche} »` : categorie === 'Tout' ? 'Tous les produits' : sousCategorie !== 'Tout' ? `${categorie} · ${sousCategorie}` : categorie}
+            {recherche ? `Résultats pour « ${recherche} »` : titreSection}
           </h2>
           {!chargement && !erreur && (
             <span className="section-count">
@@ -228,6 +251,10 @@ const css = `
   }
   .catchip:hover { color: ${C.inkDeep}; }
   .catchip-on { color: ${C.ink}; border-bottom-color: ${C.ink}; font-weight: 700; }
+  .catrail-public { gap: 8px; padding-bottom: 0; }
+  .catpublic { min-height: 44px; flex: 1; max-width: 160px; border: none; border-bottom: 3px solid transparent; background: none; font-family: inherit; font-size: 16px; font-weight: 700; color: ${C.inkSoft}; cursor: pointer; }
+  .catpublic-on { color: ${C.inkDeep}; border-bottom-color: ${C.clay}; }
+  .catpublic:focus-visible { outline: 2px solid ${C.ink}; outline-offset: -2px; }
   .catrail-sous { border-top: 1px solid ${C.line}; }
   .catchip-sous { min-height: 40px; font-size: 13px; padding: 0 10px; }
 
