@@ -17,6 +17,7 @@ import Icone from '@/components/ui/Icone'
 import EtatVide from '@/components/ui/EtatVide'
 import { Squelette } from '@/components/ui/Squelette'
 import ProduitImage from '@/components/ProduitImage'
+import { affichable } from '@/lib/catalogue'
 import CarteTonAvis from '@/components/avis/CarteTonAvis'
 import FriseCommande from '@/components/commande/FriseCommande'
 import InstructionsAvance from '@/components/commande/InstructionsAvance'
@@ -232,7 +233,10 @@ export default function PageSuivi() {
             <section className="sv-carte" aria-labelledby="t-contenu">
               <h2 id="t-contenu">Contenu</h2>
               <ul className="sv-lignes">
-                {lignesVisibles.map((l, i) => (
+                {lignesVisibles.map((brute, i) => {
+                  // Rayon Adulte : nom neutre « Article Liko #numéro », pas de photo
+                  const l = affichable(brute, commande.numero, lignesVisibles.slice(0, i).filter((x) => x.categorie === 'Adulte').length)
+                  return (
                   <li key={i} className={`sv-ligne ${l.etat === 'retiree' ? 'sv-retiree' : ''}`}>
                     <span className="sv-thumb"><ProduitImage produit={l} emojiSize={20} /></span>
                     <span className="sv-ligne-info">
@@ -245,7 +249,8 @@ export default function PageSuivi() {
                       </span>
                     </span>
                   </li>
-                ))}
+                  )
+                })}
               </ul>
               <dl className="sv-totaux">
                 {Number(commande.montant_livraison) > 0 && (

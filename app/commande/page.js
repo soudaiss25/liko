@@ -21,6 +21,7 @@ import Icone from '@/components/ui/Icone'
 import EtatVide from '@/components/ui/EtatVide'
 import { ChargementListe } from '@/components/ui/Squelette'
 import { formatKMF, libelleVariante } from '@/lib/produit'
+import { affichable } from '@/lib/catalogue'
 import {
   ILES, INDICATIFS, referenceCommande, lienSuivi, lienWhatsApp,
   memoriserSuivi, messageErreurCommande,
@@ -276,11 +277,13 @@ export default function PageCommande() {
   const Resume = (
     <>
       <ul className="cm-lignes">
-        {lignes.map((l) => (
+        {lignes.map((l, position) => {
+          const aff = affichable(l.produit, position + 1) // rayon Adulte : nom neutre, pas de photo
+          return (
           <li key={`${l.id}-${l.mode}-${l.variante_id || ''}`} className={`cm-ligne ${l.indispo ? 'cm-ligne-indispo' : ''}`}>
-            <span className="cm-thumb"><ProduitImage produit={l.produit || { nom: '?' }} emojiSize={20} /></span>
+            <span className="cm-thumb"><ProduitImage produit={aff || { nom: '?' }} emojiSize={20} /></span>
             <span className="cm-ligne-info">
-              <b>{l.produit?.nom || 'Produit retiré du catalogue'}</b>
+              <b>{aff?.nom || 'Produit retiré du catalogue'}</b>
               {libelleVariante(l.variante) && <span>{libelleVariante(l.variante)}</span>}
               {l.indispo ? (
                 <span className="cm-indispo">
@@ -296,7 +299,8 @@ export default function PageCommande() {
             </span>
             {!l.indispo && <b className="cm-ligne-prix">{formatKMF(l.total)}</b>}
           </li>
-        ))}
+          )
+        })}
       </ul>
       <dl className="cm-totaux">
         <div><dt>Sous-total</dt><dd>{formatKMF(sousTotal)} KMF</dd></div>

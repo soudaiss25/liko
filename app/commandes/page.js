@@ -16,6 +16,7 @@ import Footer from '@/components/Footer'
 import BarreNavMobile from '@/components/BarreNavMobile'
 import { Package } from 'lucide-react'
 import ProduitImage from '@/components/ProduitImage'
+import { affichable } from '@/lib/catalogue'
 import Badge from '@/components/ui/Badge'
 import { avanceEnAttente } from '@/lib/avance'
 import Bouton from '@/components/ui/Bouton'
@@ -164,7 +165,7 @@ function Section({ titre, liste }) {
                 </span>
                 <span className="mc-apercu">
                   {(c.apercu || []).map((p, i) => (
-                    <span key={i} className="mc-thumb"><ProduitImage produit={p} emojiSize={18} /></span>
+                    <span key={i} className="mc-thumb"><ProduitImage produit={affichable(p, c.numero, i)} emojiSize={18} /></span>
                   ))}
                   <span className="mc-apercu-texte">
                     {c.nb_articles} article{c.nb_articles > 1 ? 's' : ''}<br />
