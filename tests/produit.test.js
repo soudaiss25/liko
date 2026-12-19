@@ -158,3 +158,25 @@ describe('tailles par catégorie et résumé', () => {
     expect(codeCouleur('Violet')).toBeNull()
   })
 })
+
+import { variantesAnciennes } from '@/lib/produit'
+
+describe('anciennes données : tailles et couleurs en lignes séparées', () => {
+  const anciennes = [
+    { id: '1', taille: 'M', couleur: null, disponible: true },
+    { id: '2', taille: 'L', couleur: null, disponible: true },
+    { id: '3', taille: null, couleur: 'Noir', disponible: true },
+  ]
+  it('reconnaît ce cas, et seulement celui-là', () => {
+    expect(variantesAnciennes(anciennes)).toBe(true)
+    expect(variantesAnciennes([{ taille: 'M', couleur: 'Noir' }, { taille: null, couleur: 'Rouge' }])).toBe(false)
+    expect(variantesAnciennes([{ taille: 'M', couleur: null }, { taille: 'L', couleur: null }])).toBe(false) // que des tailles : rien à corriger
+    expect(variantesAnciennes([])).toBe(false)
+  })
+  it('un « Enregistrer » transforme les anciennes lignes en combinaisons', () => {
+    const voulues = combinaisonsVariantes(['M', 'L'], ['Noir'])
+    const plan = planVariantes(anciennes, voulues, { tailles: ['M', 'L'], couleurs: ['Noir'] })
+    expect(plan.aAjouter).toEqual([{ taille: 'M', couleur: 'Noir' }, { taille: 'L', couleur: 'Noir' }])
+    expect(plan.aRetirer.map((v) => v.id).sort()).toEqual(['1', '2', '3'])
+  })
+})

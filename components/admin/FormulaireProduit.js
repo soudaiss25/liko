@@ -29,7 +29,7 @@ import { envoyerPhotoProduit, supprimerPhotosProduit } from '@/lib/photos'
 import { useAuMontage } from '@/lib/hooks'
 import {
   CATEGORIES, ORIGINES, sousCategoriesDe, formatKMF, prixPieceEnLot,
-  modeTailles, combinaisonsVariantes, planVariantes,
+  modeTailles, combinaisonsVariantes, planVariantes, variantesAnciennes,
 } from '@/lib/produit'
 import { C } from '@/lib/theme'
 
@@ -122,6 +122,8 @@ export default function FormulaireProduit({ produit, onAnnuler, onEnregistre }) 
       const t = valeursUniques(dispo.map((v) => v.taille))
       const c = valeursUniques(dispo.map((v) => v.couleur))
       setTailles(t); setCouleurs(c); setInitiales({ tailles: t, couleurs: c })
+      // Anciennes lignes (taille seule / couleur seule) : un simple « Enregistrer » les transforme en combinaisons
+      if (variantesAnciennes(data || [])) setVariantesModifiees(true)
     }
     setChargementVariantes(false)
   }

@@ -13,7 +13,7 @@ import { Squelette } from '@/components/ui/Squelette'
 import { Heart, Check, Minus, Plus, Truck, Banknote, PackageX, RotateCcw, MessageCircle } from 'lucide-react'
 import { ajouterAuPanier } from '@/lib/cart'
 import Pastille, { CssPastille } from '@/components/ui/Pastille'
-import { formatKMF, phraseQuantiteGroupee, codeCouleur } from '@/lib/produit'
+import { formatKMF, phraseQuantiteGroupee, codeCouleur, variantesAnciennes } from '@/lib/produit'
 import { WHATSAPP_CHIFFRES } from '@/lib/config'
 import { C } from '@/lib/theme'
 import Link from 'next/link'
@@ -81,19 +81,24 @@ export default function FicheProduit() {
      (et avec la couleur déjà choisie, s'il y en a une) ; idem pour une couleur. */
   const aTailles = tailles.length > 0
   const aCouleurs = couleurs.length > 0
-  const tailleDispo = (t) => variantes.some((v) => v.taille === t && v.disponible && (!couleurChoisie || v.couleur === couleurChoisie))
-  const couleurDispo = (c) => variantes.some((v) => v.couleur === c && v.disponible && (!tailleChoisie || v.taille === tailleChoisie))
-  const varianteChoisie = variantes.length === 0 ? null : variantes.find((v) =>
-    (!aTailles || v.taille === tailleChoisie) && (!aCouleurs || v.couleur === couleurChoisie)) || null
+  // Anciennes données (tailles et couleurs en lignes séparées) : les deux choix ne se filtrent pas entre eux
+  const anciennes = variantesAnciennes(variantes)
+  const tailleDispo = (t) => variantes.some((v) => v.taille === t && v.disponible && (anciennes || !couleurChoisie || v.couleur === couleurChoisie))
+  const couleurDispo = (c) => variantes.some((v) => v.couleur === c && v.disponible && (anciennes || !tailleChoisie || v.taille === tailleChoisie))
+  const varianteChoisie = variantes.length === 0 ? null : anciennes
+    ? (variantes.find((v) => tailleChoisie && v.taille === tailleChoisie && !v.couleur)
+      || variantes.find((v) => couleurChoisie && v.couleur === couleurChoisie && !v.taille) || null)
+    : variantes.find((v) =>
+      (!aTailles || v.taille === tailleChoisie) && (!aCouleurs || v.couleur === couleurChoisie)) || null
 
   const choisirTaille = (t) => {
     setTailleChoisie(t)
     // Si la couleur déjà choisie n'existe plus dans cette taille, on la décoche
-    if (couleurChoisie && !variantes.some((v) => v.taille === t && v.couleur === couleurChoisie && v.disponible)) setCouleurChoisie(null)
+    if (!anciennes && couleurChoisie && !variantes.some((v) => v.taille === t && v.couleur === couleurChoisie && v.disponible)) setCouleurChoisie(null)
   }
   const choisirCouleur = (c) => {
     setCouleurChoisie(c)
-    if (tailleChoisie && !variantes.some((v) => v.couleur === c && v.taille === tailleChoisie && v.disponible)) setTailleChoisie(null)
+    if (!anciennes && tailleChoisie && !variantes.some((v) => v.couleur === c && v.taille === tailleChoisie && v.disponible)) setTailleChoisie(null)
   }
 
   const masquePourClients = produit && produit.actif === false
@@ -103,7 +108,9 @@ export default function FicheProduit() {
   let raisonChoix = false // true = il manque un choix (on l'explique au clic au lieu de griser le bouton)
   if (masquePourClients) raisonBloquee = 'Produit masqué : ajout au panier désactivé.'
   else if (variantes.length > 0) {
-    if (aTailles && !tailleChoisie && aCouleurs && !couleurChoisie) raisonBloquee = `Choisis une ${motTaille} et une couleur.`
+    if (anciennes && !tailleChoisie && !couleurChoisie) raisonBloquee = `Choisis une ${motTaille} ou une couleur.`
+    else if (anciennes) raisonBloquee = ''
+    else if (aTailles && !tailleChoisie && aCouleurs && !couleurChoisie) raisonBloquee = `Choisis une ${motTaille} et une couleur.`
     else if (aTailles && !tailleChoisie) raisonBloquee = `Choisis une ${motTaille}.`
     else if (aCouleurs && !couleurChoisie) raisonBloquee = 'Choisis une couleur.'
     else if (!varianteChoisie) raisonBloquee = 'Cette combinaison n\u2019existe pas.'
