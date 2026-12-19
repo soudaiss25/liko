@@ -25,12 +25,14 @@ import { createClient } from '@/lib/supabase-browser'
 import Icone from '@/components/ui/Icone'
 import ChoixVariantes from '@/components/admin/ChoixVariantes'
 import VariantesProduit from '@/components/admin/VariantesProduit'
+import ChampLibre from '@/components/admin/ChampLibre'
 import SectionVideos from '@/components/admin/SectionVideos'
 import { supprimerVideosStockage } from '@/lib/videos'
 import { envoyerPhotoProduit, supprimerPhotosProduit } from '@/lib/photos'
 import { useAuMontage } from '@/lib/hooks'
 import {
-  CATEGORIES, ORIGINES, sousCategoriesDe, PUBLICS, categorieAvecPublic, formatKMF, prixPieceEnLot,
+  CATEGORIES, ORIGINES, sousCategoriesDe, PUBLICS, categorieAvecPublic,
+  marquesDe, typeObligatoire, nettoyerLibelle, libelleProche, categorieCanonique, CATEGORIE_ADULTE, formatKMF, prixPieceEnLot,
   modeTailles, combinaisonsVariantes, planVariantes, variantesAnciennes,
   ordonnerValeurs, taillesProposees, COULEURS_COURANTES,
 } from '@/lib/produit'
@@ -43,7 +45,7 @@ const ENVOIS_SIMULTANES = 3   // photos envoyées en même temps (assez vite, sa
 function versFormulaire(p) {
   if (!p) {
     return {
-      nom: '', description: '', categorie: CATEGORIES[0], sous_categorie: '', public_cible: '', origine: ORIGINES[0],
+      nom: '', description: '', categorie: CATEGORIES[0], sous_categorie: '', marque: '', public_cible: '', origine: ORIGINES[0],
       prix_detail: '', avecGros: false, prix_piece_lot: '', qte_min_gros: '',
       prix_achat: '', actif: true, images: [], videos: [],
       mode_paiement: 'livraison', avance_unitaire: '',
@@ -52,8 +54,9 @@ function versFormulaire(p) {
   return {
     nom: p.nom || '',
     description: p.description || '',
-    categorie: p.categorie || CATEGORIES[0],
+    categorie: categorieCanonique(p.categorie) || CATEGORIES[0], // l'ancien nom « Maison » devient « Maison et cuisine »
     sous_categorie: p.sous_categorie || '',
+    marque: p.marque || '',
     public_cible: p.public_cible || '',
     origine: p.origine || ORIGINES[0],
     prix_detail: p.prix_detail ?? '',
@@ -97,7 +100,7 @@ function Etape({ numero, titre, aide, droite, children }) {
   )
 }
 
-export default function FormulaireProduit({ produit, onAnnuler, onEnregistre }) {
+export default function FormulaireProduit({ produit, produits = [], onAnnuler, onEnregistre }) {
   const supabase = createClient()
 
   const [form, setForm] = useState(() => versFormulaire(produit))
@@ -149,7 +152,7 @@ export default function FormulaireProduit({ produit, onAnnuler, onEnregistre }) 
 
   /* Quand la catégorie change, on le dit au lieu d'effacer en silence */
   const changerCategorie = (categorie) => {
-    setForm((f) => ({ ...f, categorie, sous_categorie: '', public_cible: categorieAvecPublic(categorie) ? f.public_cible : '' }))
+    setForm((f) => ({ ...f, categorie, sous_categorie: '', marque: '', public_cible: categorieAvecPublic(categorie) ? f.public_cible : '' }))
     if (tailles.length > 0) {
       setTailles([])
       setVariantesModifiees(true)
@@ -269,6 +272,8 @@ export default function FormulaireProduit({ produit, onAnnuler, onEnregistre }) 
   /* ── Enregistrement ── */
   const enregistrer = async () => {
     if (!form.nom.trim()) { setErreur('Le nom du produit est requis.'); return }
+    if (typeObligatoire(form.categorie) && !nettoyerLibelle(form.sous_categorie)) { setErreur('Choisis le type de produit pour qu\u2019il apparaisse dans les bons filtres.'); return }
+    if (typeEnAttente || marqueEnAttente) { setErreur('Un nom ressemble à un autre déjà utilisé : choisis « Oui » ou « Non » sous le champ.'); return }
     if (prixUnite <= 0) { setErreur('Indique un prix à l\u2019unité valide.'); return }
     if (form.avecGros) {
       if (nbLot < 2) { setErreur('Un lot contient au moins 2 pièces.'); return }
@@ -296,7 +301,8 @@ export default function FormulaireProduit({ produit, onAnnuler, onEnregistre }) 
       nom: form.nom.trim(),
       description: form.description.trim() || null,
       categorie: form.categorie,
-      sous_categorie: form.sous_categorie || null,
+      sous_categorie: nettoyerLibelle(form.sous_categorie) || null,
+      marque: (nettoyerLibelle(form.marque) && nettoyerLibelle(form.sous_categorie)) ? nettoyerLibelle(form.marque) : null,
       public_cible: categorieAvecPublic(form.categorie) ? (form.public_cible || null) : null,
       origine: form.origine,
       prix_detail: prixUnite,
@@ -344,7 +350,23 @@ export default function FormulaireProduit({ produit, onAnnuler, onEnregistre }) 
   }
 
   const photosPleines = form.images.length + envois.length >= MAX_PHOTOS
+  /* Types et marques déjà utilisés dans cette catégorie (lus dans la liste des produits de l'admin) */
+  const [typesRefuses, setTypesRefuses] = useState([])
+  const [marquesRefusees, setMarquesRefusees] = useState([])
+  const [autreMarque, setAutreMarque] = useState(false)
+  const categorieCourante = categorieCanonique(form.categorie)
+  const memeRayon = produits.filter((p) => categorieCanonique(p.categorie) === categorieCourante && p.id !== produit?.id)
+  const compter = (valeurs) => {
+    const m = new Map()
+    for (const v of valeurs) if (v) m.set(v, (m.get(v) || 0) + 1)
+    return [...m.entries()].map(([valeur, nombre]) => ({ valeur, nombre })).sort((a, b) => b.nombre - a.nombre)
+  }
+  const typesConnus = compter(memeRayon.map((p) => p.sous_categorie))
+  const marquesConnues = compter(memeRayon.filter((p) => p.sous_categorie === nettoyerLibelle(form.sous_categorie)).map((p) => p.marque))
   const sousCategories = sousCategoriesDe(form.categorie)
+  const marquesProposees = [...new Set([...marquesConnues.map((m) => m.valeur), ...marquesDe(nettoyerLibelle(form.sous_categorie)), ...(form.marque && !autreMarque ? [form.marque] : [])])]
+  const typeEnAttente = !!libelleProche(form.sous_categorie, [...typesConnus.map((t) => t.valeur), ...sousCategories]) && !typesRefuses.includes(nettoyerLibelle(form.sous_categorie))
+  const marqueEnAttente = autreMarque && !!libelleProche(form.marque, marquesProposees) && !marquesRefusees.includes(nettoyerLibelle(form.marque))
   const occupe = envoi || nbEnCours > 0
 
   return (
@@ -474,15 +496,40 @@ export default function FormulaireProduit({ produit, onAnnuler, onEnregistre }) 
           </div>
         )}
 
-        {sousCategories.length > 0 && (
-          <div className="field">
-            <label className="label" htmlFor="sous_categorie">Type</label>
-            <select id="sous_categorie" className="input" value={form.sous_categorie}
-              onChange={(e) => setForm({ ...form, sous_categorie: e.target.value })}>
-              <option value="">— Non précisé —</option>
-              {sousCategories.map((s) => <option key={s} value={s}>{s}</option>)}
-            </select>
+        <ChampLibre id="sous_categorie" nom="type" label={typeObligatoire(form.categorie) ? 'Type (obligatoire)' : 'Type'}
+          placeholder="Ex : Téléphones" valeur={form.sous_categorie}
+          onChange={(v) => setForm((f) => ({ ...f, sous_categorie: v, marque: v === f.sous_categorie ? f.marque : '' }))}
+          connus={typesConnus} suggestions={sousCategories} refusees={typesRefuses} onRefuser={(v) => setTypesRefuses((l) => [...l, v])} />
+
+        {nettoyerLibelle(form.sous_categorie) && (
+          <div className="field" role="group" aria-label="Marque">
+            <span className="label">Marque <span style={{ fontWeight: 500 }}>(facultatif)</span></span>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              {marquesProposees.map((m) => (
+                <button key={m} type="button" aria-pressed={form.marque === m && !autreMarque}
+                  onClick={() => { setAutreMarque(false); setForm({ ...form, marque: form.marque === m ? '' : m }) }}
+                  className={`fp-public ${form.marque === m && !autreMarque ? 'fp-public-on' : ''}`}>
+                  {m}
+                </button>
+              ))}
+              <button type="button" aria-pressed={autreMarque}
+                onClick={() => { setAutreMarque(!autreMarque); if (!autreMarque) setForm({ ...form, marque: '' }) }}
+                className={`fp-public ${autreMarque ? 'fp-public-on' : ''}`}>
+                Autre marque
+              </button>
+            </div>
+            {autreMarque && (
+              <ChampLibre id="marque_libre" nom="marque" label="Nom de la marque" placeholder="Ex : Oraimo" valeur={form.marque}
+                onChange={(v) => setForm((f) => ({ ...f, marque: v }))} connus={marquesConnues} suggestions={marquesDe(nettoyerLibelle(form.sous_categorie))}
+                refusees={marquesRefusees} onRefuser={(v) => setMarquesRefusees((l) => [...l, v])} />
+            )}
           </div>
+        )}
+
+        {form.categorie === CATEGORIE_ADULTE && (
+          <p className="fp-adulte" role="note">
+            Rayon Adulte : réservé aux 18 ans et plus, avec alerte à l&apos;entrée. Photos sobres uniquement (emballage du produit).
+          </p>
         )}
       </Etape>
 
@@ -708,6 +755,7 @@ const css = `
   .fp-modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
   .fp-public { min-height: 44px; padding: 0 18px; border-radius: 22px; border: 1.5px solid ${C.line}; background: ${C.white}; color: ${C.inkDeep}; font-family: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
   .fp-public-on { background: ${C.ink}; border-color: ${C.ink}; color: ${C.white}; }
+  .fp-adulte { background: ${C.sand}; border: 1px solid ${C.line}; border-radius: 8px; padding: 12px 16px; font-size: 14px; font-weight: 700; color: ${C.inkDeep}; margin: 0; }
   .fp-mode {
     display: flex; flex-direction: column; gap: 4px; padding: 14px; min-height: 44px; border-radius: 10px; cursor: pointer;
     background: ${C.white}; border: 1.5px solid ${C.line}; color: ${C.inkDeep};

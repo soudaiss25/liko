@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { useParams } from 'next/navigation'
+import { useParams, useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase-browser'
 import Header from '@/components/Header'
 import Footer from '@/components/Footer'
@@ -10,7 +10,7 @@ import ProduitImage from '@/components/ProduitImage'
 import Icone from '@/components/ui/Icone'
 import EtatVide from '@/components/ui/EtatVide'
 import { Squelette } from '@/components/ui/Squelette'
-import { Play, Heart, Check, Minus, Plus, Truck, Banknote, PackageX, RotateCcw, MessageCircle } from 'lucide-react'
+import { Lock, Play, Heart, Check, Minus, Plus, Truck, Banknote, PackageX, RotateCcw, MessageCircle } from 'lucide-react'
 import { ajouterAuPanier } from '@/lib/cart'
 import Pastille, { CssPastille } from '@/components/ui/Pastille'
 import { formatKMF, phraseQuantiteGroupee, codeCouleur, variantesAnciennes, libellePublic } from '@/lib/produit'
@@ -18,6 +18,10 @@ import { paiementDe, paiementParPiece } from '@/lib/avance'
 import { estFichierVideo, siteDuLien } from '@/lib/videos'
 import { ResumeAvis, SectionAvis } from '@/components/avis/AvisClients'
 import { WHATSAPP_CHIFFRES } from '@/lib/config'
+import { CATEGORIE_ADULTE, categorieCanonique } from '@/lib/produit'
+import { produitVisible } from '@/lib/catalogue'
+import { useAge } from '@/lib/age'
+import AlerteAge from '@/components/catalogue/AlerteAge'
 import { C } from '@/lib/theme'
 import Link from 'next/link'
 
@@ -59,7 +63,7 @@ export default function FicheProduit() {
       setChargement(true)
       const { data: p } = await supabase.from('produits')
         // Colonnes listées une à une : jamais de prix d'achat côté visiteur
-        .select('id, nom, description, categorie, sous_categorie, origine, prix_detail, prix_gros, qte_min_gros, mode_paiement, avance_unitaire, actif, images, videos, public_cible')
+        .select('id, nom, description, categorie, sous_categorie, origine, prix_detail, prix_gros, qte_min_gros, mode_paiement, avance_unitaire, actif, images, videos, public_cible, marque')
         .eq('id', id)
         .single()
       setProduit(p)
@@ -113,7 +117,10 @@ export default function FicheProduit() {
     if (!anciennes && tailleChoisie && !variantes.some((v) => v.couleur === c && v.taille === tailleChoisie && v.disponible)) setTailleChoisie(null)
   }
 
-  const masquePourClients = produit && produit.actif === false
+  const router = useRouter()
+  const [age, confirmerAgeSession] = useAge()
+  const masquePourClients = produit && (produit.actif === false || !produitVisible(produit)) // rayon Adulte coupé = fiche introuvable
+  const estAdulte = produit?.categorie === CATEGORIE_ADULTE
   /* Pourquoi "Ajouter au panier" est désactivé (texte affiché sous le bouton) */
   const motTaille = produit?.categorie === 'Chaussures' ? 'pointure' : 'taille'
   let raisonBloquee = ''
@@ -211,14 +218,23 @@ export default function FicheProduit() {
       <CssPastille />
 
       <Header />
+      {estAdulte && !age && <AlerteAge onConfirmer={confirmerAgeSession} onRetour={() => router.push('/')} />}
 
       {/* ── Fil d'ariane ── */}
-      <div className="wrap">
+      <div className={`wrap ${estAdulte && !age ? 'rayon-flou' : ''}`}>
         {masquePourClients && estAdmin && (
           <p className="bandeau-masque" role="status">Produit masqué : invisible pour les clients.</p>
         )}
         <nav className="breadcrumb" aria-label="Fil d'Ariane">
-          <Link href="/">Accueil</Link> <span>/</span> <span>{produit.sous_categorie ? `${produit.categorie} · ${produit.sous_categorie}` : produit.categorie}</span> <span>/</span>
+          <Link href="/">Accueil</Link>
+          {[
+            { label: categorieCanonique(produit.categorie), href: `/?${new URLSearchParams({ cat: categorieCanonique(produit.categorie) })}` },
+            produit.sous_categorie && { label: produit.sous_categorie, href: `/?${new URLSearchParams({ cat: categorieCanonique(produit.categorie), type: produit.sous_categorie })}` },
+            produit.sous_categorie && produit.marque && { label: produit.marque, href: `/?${new URLSearchParams({ cat: categorieCanonique(produit.categorie), type: produit.sous_categorie, marque: produit.marque })}` },
+          ].filter(Boolean).map((n) => (
+            <span key={n.href} className="breadcrumb-niveau"><span aria-hidden="true">›</span> <Link href={n.href}>{n.label}</Link></span>
+          ))}
+          <span aria-hidden="true">›</span>
           <span className="breadcrumb-current">{produit.nom}</span>
         </nav>
 
@@ -430,6 +446,9 @@ export default function FicheProduit() {
             </div>
 
             {/* Réassurance */}
+            {estAdulte && (
+              <p className="emballage-neutre"><Icone icone={Lock} /> Emballage neutre, sans mention du contenu.</p>
+            )}
             <div className="mini-trust">
               <div><Icone icone={Truck} /> <span><b>Livraison</b> Grande Comore, Anjouan, Mohéli</span></div>
               <div><Icone icone={Banknote} /> <span><b>{paiementComplet ? 'Paiement complet à la commande, livraison payée à la réception' : avancePiece > 0 ? `Avance : ${formatKMF(avancePiece)} KMF par pièce, reste à la livraison` : 'Paiement à la livraison'}</b></span></div>
@@ -566,6 +585,9 @@ const css = `
   .add-btn-done:hover { background: ${C.leaf}; }
   .guest-note { font-size: 14px; color: ${C.inkSoft}; margin: 12px 0 0; line-height: 1.5; }
 
+  .emballage-neutre { display: flex; align-items: center; gap: 8px; background: ${C.sand}; border: 1px solid ${C.line}; border-radius: 8px; padding: 12px 16px; font-size: 14px; font-weight: 700; color: ${C.inkDeep}; margin: 0 0 12px; }
+  .breadcrumb-niveau { display: inline-flex; gap: 4px; align-items: center; }
+  .rayon-flou .visual-frame img, .rayon-flou .thumb img { filter: blur(22px); }
   .mini-trust { display: flex; flex-direction: column; gap: 8px; font-size: 14px; color: ${C.inkSoft}; }
   .mini-trust > div { display: flex; align-items: center; gap: 8px; color: ${C.ink}; }
   .mini-trust span { color: ${C.inkSoft}; }

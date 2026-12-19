@@ -16,6 +16,15 @@ export async function generateMetadata({ params }) {
   const paiement = p.mode_paiement === 'integral'
     ? 'Paiement complet à la commande, livraison payée à la réception.'
     : avance > 0 ? `Avance : ${formatKMF(avance)} KMF par pièce, reste à la livraison.` : 'Paiement à la livraison.'
+  // Rayon Adulte : pas indexé, et le partage n'affiche que le nom de la boutique (ni titre, ni photo)
+  if (p.categorie === 'Adulte') {
+    return {
+      title: NOM_BOUTIQUE,
+      robots: { index: false, follow: false },
+      openGraph: { title: NOM_BOUTIQUE, images: [] },
+      twitter: { card: 'summary', title: NOM_BOUTIQUE },
+    }
+  }
   const description = (p.description || `${p.nom} à ${formatKMF(p.prix_detail)} KMF, livré sur les 3 îles des Comores. ${paiement}`).slice(0, 160)
   const image = Array.isArray(p.images) && p.images[0] ? p.images[0] : null
   return {

@@ -12,6 +12,7 @@ import EtatVide, { EtatErreur } from '@/components/ui/EtatVide'
 import { ChargementListe } from '@/components/ui/Squelette'
 import { getPanier, modifierQuantite, retirerDuPanier, problemeLigne } from '@/lib/cart'
 import { libelleVariante } from '@/lib/produit'
+import { affichable } from '@/lib/catalogue'
 import { avanceEstimee, toutEstPaiementComplet } from '@/lib/avance'
 import { C } from '@/lib/theme'
 
@@ -139,9 +140,10 @@ export default function Panier() {
                 </div>
               )}
 
-              {lignes.map((ligne) => {
-                const p = produits[ligne.id]
-                const probleme = problemeLigne(ligne, p, variantes)
+              {lignes.map((ligne, position) => {
+                const brut = produits[ligne.id]
+                const p = affichable(brut, position + 1) // rayon Adulte : nom neutre, pas de photo
+                const probleme = problemeLigne(ligne, brut, variantes)
                 const cle = `${ligne.id}-${ligne.mode}-${ligne.variante_id || ''}`
                 if (probleme) {
                   return (

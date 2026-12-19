@@ -274,6 +274,7 @@ export default function Admin() {
             // key : force un formulaire "neuf" quand on change de produit
             key={produitEdite ? produitEdite.id : 'nouveau'}
             produit={produitEdite}
+            produits={produits}
             onAnnuler={fermerFormulaire}
             onEnregistre={apresEnregistrement}
           />
