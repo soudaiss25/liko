@@ -2,6 +2,7 @@
 
 import PageLegale from '@/components/legal/PageLegale'
 import { DELAI_LIVRAISON, NOM_BOUTIQUE, WHATSAPP_CHIFFRES } from '@/lib/config'
+import { MODES_LEGAL, TEXTE_GLOBAL } from '@/lib/paiement'
 
 export const metadata = { title: `Conditions de vente — ${NOM_BOUTIQUE}` }
 
@@ -30,26 +31,26 @@ export default function ConditionsDeVente() {
       </p>
 
       <h2>4. Paiement</h2>
-      <p>Le mode de paiement dépend du produit :</p>
+      <p>{TEXTE_GLOBAL}. Le moment du paiement dépend du produit : il est indiqué sur sa fiche et dans le récapitulatif de ta commande.</p>
       <ul>
-        <li><b>Paiement à la livraison</b> : tu paies en espèces quand tu reçois ta commande. Rien à payer à la commande.</li>
-        <li>
-          <b>Avance demandée</b> : certains produits demandent une avance, dont le montant par pièce est indiqué sur la fiche
-          du produit et dans le récapitulatif de ta commande. Tu la paies en espèces auprès de notre équipe aux Comores,
-          par Huri Money ou par MVola. <b>La commande n&apos;est confirmée qu&apos;une fois l&apos;avance reçue en entier.</b>{' '}
-          Le reste est payé en espèces à la livraison.
-        </li>
+        {MODES_LEGAL.map((m) => (
+          <li key={m.titre}><b>{m.titre}</b> : {m.texte}</li>
+        ))}
       </ul>
-      <p>Si ta commande contient les deux types de produits, tu paies l&apos;avance des produits concernés, puis le reste à la livraison.</p>
+      <p>
+        Pour une avance ou un paiement à la commande, tu paies auprès de notre équipe aux Comores, en espèces, par Huri Money ou par MVola.{' '}
+        <b>La commande n&apos;est confirmée qu&apos;une fois ce paiement reçu en entier.</b> Si ta commande mélange plusieurs types de produits,
+        tu paies d&apos;abord la part demandée à la commande, puis le reste à la réception.
+      </p>
 
-      <h2>5. Avance : quand est-elle remboursée ?</h2>
+      <h2>5. Avance et paiement à la commande : quand sont-ils remboursés ?</h2>
       <ul>
         <li>
-          Tant que {NOM_BOUTIQUE} <b>n&apos;a pas acheté ton produit auprès du fournisseur</b>, ton avance est remboursable si tu annules,
+          Tant que {NOM_BOUTIQUE} <b>n&apos;a pas acheté ton produit auprès du fournisseur</b>, ton avance (ou ton paiement à la commande) est remboursable si tu annules,
           ou si nous retirons ce produit de ta commande (par exemple parce qu&apos;il est indisponible).
         </li>
         <li>
-          Une fois le produit acheté, l&apos;avance <b>ne peut plus être rendue</b>. Nous t&apos;appelons toujours avant d&apos;acheter.
+          Une fois le produit acheté, l&apos;avance ou le paiement à la commande <b>ne peut plus être rendu</b>. Nous t&apos;appelons toujours avant d&apos;acheter.
         </li>
         <li>Les remboursements se font en espèces, par Huri Money ou par MVola, et sont enregistrés dans le suivi de ta commande.</li>
       </ul>

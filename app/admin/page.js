@@ -253,6 +253,7 @@ export default function Admin() {
         ) : vue === 'dashboard' ? (
           <Dashboard
             produits={produits}
+            onOuvrirExistant={ouvrirEdition}
             commandes={commandes}
             items={items}
             onVoirProduits={voirProduits}

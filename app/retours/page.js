@@ -40,7 +40,7 @@ export default function Retours() {
 
       <h2>Refus à la livraison</h2>
       <p>
-        Si tu refuses ta commande à la livraison, tu ne paies pas le reste. L&apos;avance éventuelle n&apos;est pas remboursée,
+        Si tu refuses ta commande à la livraison, tu ne paies pas le reste. L&apos;avance ou le paiement à la commande n&apos;est pas remboursé,
         car le produit a déjà été acheté et expédié.
       </p>
 

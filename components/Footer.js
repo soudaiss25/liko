@@ -2,6 +2,7 @@
    Footer partagé : uniquement des liens qui mènent à une vraie page.
 */
 
+import { TEXTE_GLOBAL } from '@/lib/paiement'
 import { MessageCircle } from 'lucide-react'
 import Icone from '@/components/ui/Icone'
 import { C } from '@/lib/theme'
@@ -17,7 +18,7 @@ export default function Footer() {
         <div className="footer-col footer-brand">
           <img src="/logo.png" alt={NOM_BOUTIQUE} className="footer-logo" />
           <p className="footer-tagline">
-            Des produits venus de Chine, livrés sur les 3 îles et payés à la réception.
+            Des produits venus de Chine, livrés sur les 3 îles. {TEXTE_GLOBAL}.
           </p>
           {WHATSAPP_SERVICE && (
             <a href={`https://wa.me/${WHATSAPP_CHIFFRES}`} className="footer-wa">
@@ -77,6 +78,8 @@ const css = `
     border: 1.5px solid rgba(255,255,255,0.4); color: ${C.white}; text-decoration: none;
     padding: 0 16px; border-radius: 8px; font-size: 14px; font-weight: 700;
   }
+  .footer-col a.footer-wa { display: inline-flex; flex-direction: row; align-items: center; gap: 8px; white-space: nowrap; width: fit-content; }
+  .footer-wa svg { flex: none; }
   .footer-wa:hover { border-color: ${C.white}; }
   .footer-col h4 { font-size: 14px; font-weight: 700; margin: 0 0 8px; color: ${C.white}; }
   .footer-col a {

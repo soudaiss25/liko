@@ -22,6 +22,7 @@ import EtatVide from '@/components/ui/EtatVide'
 import { ChargementListe } from '@/components/ui/Squelette'
 import { formatKMF, libelleVariante } from '@/lib/produit'
 import { affichable } from '@/lib/catalogue'
+import { TEXTE_GLOBAL, TEXTE_COURT } from '@/lib/paiement'
 import {
   ILES, INDICATIFS, referenceCommande, lienSuivi, lienWhatsApp,
   memoriserSuivi, messageErreurCommande,
@@ -340,7 +341,7 @@ export default function PageCommande() {
 
         <div className="cm-colonne-form">
           <h1 className="cm-titre">Finaliser ma commande</h1>
-          <p className="cm-sous-titre">Aucun paiement en ligne : tu paies en espèces à la réception.</p>
+          <p className="cm-sous-titre">Aucun paiement en ligne. {TEXTE_GLOBAL}.</p>
 
           {/* ── 1. Coordonnées ── */}
           <section className="cm-bloc" aria-labelledby="t-coord">
@@ -497,7 +498,7 @@ function BarreTunnel() {
     <header className="cm-barre">
       <a href="/panier" className="cm-retour" aria-label="Retour au panier"><Icone icone={ArrowLeft} taille={18} /> Panier</a>
       <Link href="/" aria-label={`Accueil ${NOM_BOUTIQUE}`}><img src="/logo.png" alt={NOM_BOUTIQUE} className="cm-logo" /></Link>
-      <span className="cm-barre-droite">Paiement à la réception</span>
+      <span className="cm-barre-droite">{TEXTE_COURT}</span>
     </header>
   )
 }

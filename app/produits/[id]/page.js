@@ -10,7 +10,7 @@ import ProduitImage from '@/components/ProduitImage'
 import Icone from '@/components/ui/Icone'
 import EtatVide from '@/components/ui/EtatVide'
 import { Squelette } from '@/components/ui/Squelette'
-import { Lock, Play, Heart, Check, Minus, Plus, Truck, Banknote, PackageX, RotateCcw, MessageCircle } from 'lucide-react'
+import { WifiOff, Smartphone, BadgeCheck, Lock, Play, Heart, Check, Minus, Plus, Truck, Banknote, PackageX, RotateCcw, MessageCircle } from 'lucide-react'
 import { ajouterAuPanier } from '@/lib/cart'
 import Pastille, { CssPastille } from '@/components/ui/Pastille'
 import { formatKMF, phraseQuantiteGroupee, codeCouleur, variantesAnciennes, libellePublic } from '@/lib/produit'
@@ -18,7 +18,8 @@ import { paiementDe, paiementParPiece } from '@/lib/avance'
 import { estFichierVideo, siteDuLien } from '@/lib/videos'
 import { ResumeAvis, SectionAvis } from '@/components/avis/AvisClients'
 import { WHATSAPP_CHIFFRES } from '@/lib/config'
-import { CATEGORIE_ADULTE, categorieCanonique } from '@/lib/produit'
+import { badgePaiement, detailPaiement, tonPaiement, TEXTE_GLOBAL } from '@/lib/paiement'
+import { CATEGORIE_ADULTE, categorieCanonique, extraireFicheTelephone, simSansCarte } from '@/lib/produit'
 import { produitVisible } from '@/lib/catalogue'
 import { useAge } from '@/lib/age'
 import AlerteAge from '@/components/catalogue/AlerteAge'
@@ -121,6 +122,7 @@ export default function FicheProduit() {
   const [age, confirmerAgeSession] = useAge()
   const masquePourClients = produit && (produit.actif === false || !produitVisible(produit)) // rayon Adulte coupé = fiche introuvable
   const estAdulte = produit?.categorie === CATEGORIE_ADULTE
+  const fiche = extraireFicheTelephone(produit?.description)
   /* Pourquoi "Ajouter au panier" est désactivé (texte affiché sous le bouton) */
   const motTaille = produit?.categorie === 'Chaussures' ? 'pointure' : 'taille'
   let raisonBloquee = ''
@@ -234,8 +236,7 @@ export default function FicheProduit() {
           ].filter(Boolean).map((n) => (
             <span key={n.href} className="breadcrumb-niveau"><span aria-hidden="true">›</span> <Link href={n.href}>{n.label}</Link></span>
           ))}
-          <span aria-hidden="true">›</span>
-          <span className="breadcrumb-current">{produit.nom}</span>
+          <span className="breadcrumb-fin"><span aria-hidden="true">›</span><span className="breadcrumb-current" title={produit.nom}>{produit.nom}</span></span>
         </nav>
 
         {/* ── Contenu principal ── */}
@@ -322,20 +323,24 @@ export default function FicheProduit() {
               )}
             </div>
             <ResumeAvis donnees={avisPublics} />
-            {paiementComplet && (
-              <p className="price-note">Paiement complet à la commande, livraison payée à la réception.</p>
-            )}
-            {avancePiece > 0 && (
-              <p className="price-note">
-                Avance de {formatKMF(avancePiece)} KMF par pièce à la commande, le reste à la livraison.
-              </p>
-            )}
+            <p className="price-note"><b className={`pc-badge pc-badge-${tonPaiement(produit)}`}>{badgePaiement(produit)}</b> {detailPaiement(produit)}</p>
             {produit.prix_gros && (
               <p className="price-note">{phraseQuantiteGroupee(produit)}</p>
             )}
 
-            {produit.description && (
-              <p className="info-desc">{produit.description}</p>
+            {fiche.etat || fiche.sim ? (
+              <div className={`fiche-tel ${simSansCarte(fiche.sim) ? 'fiche-tel-alerte' : ''}`}>
+                {fiche.sim && (
+                  <p>
+                    <Icone icone={simSansCarte(fiche.sim) ? WifiOff : Smartphone} />
+                    {simSansCarte(fiche.sim) ? <><b>Wi-Fi uniquement :</b> ne fonctionne pas avec une carte SIM</> : <b>{fiche.sim}</b>}
+                  </p>
+                )}
+                {fiche.etat && <p><Icone icone={BadgeCheck} /> <b>État :</b> {fiche.etat}</p>}
+              </div>
+            ) : null}
+            {fiche.reste && (
+              <p className="info-desc">{fiche.reste}</p>
             )}
 
             {/* Tailles et couleurs : mêmes pastilles que dans l'admin */}
@@ -451,7 +456,7 @@ export default function FicheProduit() {
             )}
             <div className="mini-trust">
               <div><Icone icone={Truck} /> <span><b>Livraison</b> Grande Comore, Anjouan, Mohéli</span></div>
-              <div><Icone icone={Banknote} /> <span><b>{paiementComplet ? 'Paiement complet à la commande, livraison payée à la réception' : avancePiece > 0 ? `Avance : ${formatKMF(avancePiece)} KMF par pièce, reste à la livraison` : 'Paiement à la livraison'}</b></span></div>
+              <div><Icone icone={Banknote} /> <span><b>{TEXTE_GLOBAL}</b></span></div>
               <div><Icone icone={RotateCcw} /> <span><b>Retours</b> <Link href="/retours" className="trust-lien">Voir la politique de retour</Link></span></div>
               <div><Icone icone={MessageCircle} /> <span><b>Une question ?</b> <a href={`https://wa.me/${WHATSAPP_CHIFFRES}?text=${encodeURIComponent(`Bonjour, j'ai une question sur : ${produit.nom}`)}`} className="trust-lien" target="_blank" rel="noopener noreferrer">Écris-nous sur WhatsApp</a></span></div>
             </div>
@@ -485,7 +490,8 @@ const css = `
 
   .breadcrumb { font-size: 14px; color: ${C.inkSoft}; margin-bottom: 16px; display: flex; flex-wrap: wrap; gap: 4px; }
   .breadcrumb a { color: ${C.inkSoft}; display: inline-flex; align-items: center; min-height: 44px; }
-  .breadcrumb-current { color: ${C.inkDeep}; font-weight: 600; overflow-wrap: anywhere; }
+  .breadcrumb-fin { display: flex; gap: 4px; flex: 1 1 8rem; min-width: 0; align-items: center; }
+  .breadcrumb-current { color: ${C.inkDeep}; font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
   .product-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
   .visual-col { min-width: 0; }
@@ -561,6 +567,13 @@ const css = `
   .mode-card-on { border-color: ${C.ink}; box-shadow: inset 0 0 0 1px ${C.ink}; }
   .mode-card-on .mode-card-price { color: ${C.clay}; }
 
+  .pc-badge { display: inline-block; font-size: 13px; font-weight: 700; padding: 2px 8px; border-radius: 6px; margin-right: 6px; }
+  .pc-badge-bleu { background: #e8f0f5; color: #143a4b; }
+  .pc-badge-or { background: #fbf3dc; color: #7a5a00; }
+  .pc-badge-vert { background: #e6f3ec; color: #2c6e4d; }
+  .fiche-tel { border: 1.5px solid ${C.line}; border-radius: 10px; padding: 12px 16px; margin: 0 0 16px; background: ${C.white}; }
+  .fiche-tel p { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 15px; color: ${C.inkDeep}; min-height: 28px; }
+  .fiche-tel-alerte { border-color: #d8a93a; background: #fbf3dc; }
   .price-note { font-size: 14px; color: ${C.inkSoft}; margin: -8px 0 16px; line-height: 1.5; }
   .qty-hint { font-size: 14px; color: ${C.leaf}; font-weight: 600; margin: 8px 0 0; }
 

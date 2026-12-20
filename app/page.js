@@ -2,6 +2,7 @@ import Catalogue from '@/components/catalogue/Catalogue'
 import { lireFiltres, titreDuRayon } from '@/lib/catalogue'
 import { CATEGORIE_ADULTE } from '@/lib/produit'
 import { NOM_BOUTIQUE } from '@/lib/config'
+import { TEXTE_GLOBAL } from '@/lib/paiement'
 
 /* Titre et description propres à chaque rayon partageable (/?cat=Tech&type=Téléphones&marque=Samsung).
    Le rayon Adulte : pas indexé, et le partage n'affiche que le nom de la boutique. */
@@ -21,7 +22,7 @@ export async function generateMetadata({ searchParams }) {
   }
   if (f.cat === 'Tout' && !f.type && !f.marques.length) return {}
   const titre = titreDuRayon(f)
-  const description = `${titre} : produits venus de Chine, livrés sur les 3 îles des Comores. Paiement à la réception.`
+  const description = `${titre} : produits venus de Chine, livrés sur les 3 îles des Comores. ${TEXTE_GLOBAL}.`
   return { title: `${titre} — ${NOM_BOUTIQUE}`, description, openGraph: { title: `${titre} — ${NOM_BOUTIQUE}`, description } }
 }
 

@@ -23,18 +23,19 @@ import EtatVide, { EtatErreur } from '@/components/ui/EtatVide'
 import { Squelette } from '@/components/ui/Squelette'
 import PanneauFiltres from '@/components/catalogue/PanneauFiltres'
 import AlerteAge from '@/components/catalogue/AlerteAge'
-import { categorieAvecPublic, formatKMF, CATEGORIE_ADULTE } from '@/lib/produit'
+import { categorieAvecPublic, categorieCanonique, formatKMF, CATEGORIE_ADULTE } from '@/lib/produit'
 import {
   categoriesVisibles, lireFiltres, versAdresse, FILTRES_VIDES, nombreFiltres, appliquerFiltres, appliquerTri,
   calculerFacettes, correspondALaRecherche, titreDuRayon, TAILLE_PAGE, TRIS,
 } from '@/lib/catalogue'
 import { useAge } from '@/lib/age'
+import { TEXTE_GLOBAL, TEXTE_GLOBAL_DETAIL } from '@/lib/paiement'
 import { DELAI_LIVRAISON } from '@/lib/config'
 import { C } from '@/lib/theme'
 import { useAuMontage } from '@/lib/hooks'
 
 const COLONNES = 'id, nom, description, categorie, sous_categorie, marque, public_cible, origine, prix_detail, prix_gros, qte_min_gros, mode_paiement, avance_unitaire, images, created_at'
-const CATEGORIES = ['Tout', ...categoriesVisibles()]
+const CATEGORIES_TOUTES = categoriesVisibles()
 const PUBLICS_ONGLETS = [{ valeur: 'tout', label: 'Tout' }, { valeur: 'femme', label: 'Femme' }, { valeur: 'homme', label: 'Homme' }, { valeur: 'enfant', label: 'Enfant' }]
 
 /* Icône de chaque type connu ; un type créé par l'admin reçoit l'icône générique de sa catégorie */
@@ -63,10 +64,16 @@ export default function Catalogue() {
   const [erreur, setErreur] = useState(false)
   const [panneauOuvert, setPanneauOuvert] = useState(false)
   const [age, confirmerAgeSession] = useAge()
+  const [presentes, setPresentes] = useState(null) // catégories qui ont au moins un produit visible (null = pas encore connu)
 
   useAuMontage(async () => {
     const { data: { user: u } } = await supabase.auth.getUser()
     setUser(u)
+  })
+
+  useAuMontage(async () => {
+    const { data } = await supabase.from('produits').select('categorie').eq('actif', true).limit(1000)
+    if (data) setPresentes(new Set(data.map((p) => categorieCanonique(p.categorie))))
   })
 
   /* L'adresse est la source des filtres (lue au premier affichage) */
@@ -184,7 +191,7 @@ export default function Catalogue() {
           ))}
         </div>
         <div className="catrail-inner">
-          {CATEGORIES.map((cat) => (
+          {['Tout', ...CATEGORIES_TOUTES.filter((c) => !presentes || presentes.has(c) || c === filtres.cat)].map((cat) => (
             <button key={cat} onClick={() => choisirCategorie(cat)}
               aria-pressed={filtres.cat === cat}
               className={`catchip ${filtres.cat === cat ? 'catchip-on' : ''}`}>
@@ -215,7 +222,7 @@ export default function Catalogue() {
           <section className="promo" aria-label="Arrivage">
             <p className="promo-kicker">Arrivage de Chine</p>
             <h1 className="promo-title">Produits venus de Chine, livrés aux Comores.</h1>
-            <p className="promo-sub">Tu paies le reste à la réception.</p>
+            <p className="promo-sub">{TEXTE_GLOBAL}.</p>
             <button className="promo-cta" onClick={allerAuxProduits}>Voir les produits</button>
           </section>
         )}
@@ -336,7 +343,7 @@ export default function Catalogue() {
           </div>
           <div className="trust-item">
             <Icone icone={Banknote} taille={24} />
-            <div><b>Paiement à la réception</b><small>Une avance est demandée pour certains produits : c&apos;est indiqué sur la fiche</small></div>
+            <div><b>{TEXTE_GLOBAL}</b><small>{TEXTE_GLOBAL_DETAIL}</small></div>
           </div>
           <div className="trust-item">
             <Icone icone={Clock} taille={24} />

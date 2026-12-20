@@ -15,7 +15,7 @@ export default function APropos() {
     <PageLegale titre="Qui sommes-nous ?" brouillon={false}>
       <p>
         {NOM_BOUTIQUE} est un projet comorien. Notre équipe achète les produits auprès de fournisseurs en Chine et les livre
-        sur les 3 îles. Tu ne paies le reste qu&apos;à la réception, et nous t&apos;appelons avant chaque achat.
+        sur les 3 îles. Le moment du paiement est indiqué sur chaque produit, et nous t&apos;appelons avant chaque achat.
       </p>
       <p>Une question ? Écris-nous sur WhatsApp.</p>
       {WHATSAPP_SERVICE && (
