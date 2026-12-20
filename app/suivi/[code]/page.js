@@ -29,6 +29,7 @@ import {
 } from '@/lib/commandes'
 import { WHATSAPP_SERVICE } from '@/lib/config'
 import { texteLivraisonClient } from '@/lib/livraison'
+import { LigneDevises } from '@/components/ui/Prix'
 
 import { C } from '@/lib/theme'
 export default function PageSuivi() {
@@ -256,7 +257,7 @@ export default function PageSuivi() {
                 {Number(commande.montant_livraison) > 0 && (
                   <div><dt>Livraison</dt><dd>{formatKMF(commande.montant_livraison)} KMF</dd></div>
                 )}
-                <div className="sv-total"><dt>Total</dt><dd>{formatKMF(commande.montant_total)} KMF</dd></div>
+                <div className="sv-total"><dt>Total</dt><dd>{formatKMF(commande.montant_total)} KMF<LigneDevises kmf={commande.montant_total} /></dd></div>
                 {Number(commande.montant_avance_recu) > 0 && (
                   <div><dt>Avance reçue</dt><dd>{formatKMF(commande.montant_avance_recu)} KMF</dd></div>
                 )}

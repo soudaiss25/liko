@@ -12,6 +12,8 @@ import EtatVide, { EtatErreur } from '@/components/ui/EtatVide'
 import { ChargementListe } from '@/components/ui/Squelette'
 import { getPanier, modifierQuantite, retirerDuPanier, problemeLigne } from '@/lib/cart'
 import { libelleVariante } from '@/lib/produit'
+import { prixConfig, prixBarreConfig } from '@/lib/configurations'
+import { LigneDevises, PrixBarre, MentionDevises } from '@/components/ui/Prix'
 import { affichable } from '@/lib/catalogue'
 import { TEXTE_GLOBAL } from '@/lib/paiement'
 import { avanceEstimee, toutEstPaiementComplet } from '@/lib/avance'
@@ -51,10 +53,10 @@ export default function Panier() {
     const ids = [...new Set(panierBrut.map((l) => l.id))]
     const { data, error } = await supabase.from('produits')
       // Colonnes listées une à une : jamais de prix d'achat côté visiteur
-      .select('id, nom, categorie, images, prix_detail, prix_gros, qte_min_gros, mode_paiement, avance_unitaire, actif')
+      .select('id, nom, categorie, images, prix_detail, prix_barre, prix_gros, qte_min_gros, mode_paiement, avance_unitaire, actif')
       .in('id', ids)
     const resVariantes = await supabase.from('variantes')
-      .select('id, produit_id, taille, couleur, disponible')
+      .select('id, produit_id, taille, couleur, stockage, reseau, etat_produit, prix, prix_barre, disponible')
       .in('produit_id', ids)
     if (error || resVariantes.error) setErreur(true)
     setVariantes(resVariantes.data || [])
@@ -87,8 +89,10 @@ export default function Panier() {
     const p = produits[ligne.id]
     if (!p) return 0
     if (ligne.mode === 'lot') return (p.prix_gros || 0) * ligne.quantite
-    return (p.prix_detail || 0) * ligne.quantite
+    return prixUnite(ligne) * ligne.quantite
   }
+  // Prix d'une pièce : celui de la configuration choisie, sinon celui du produit (la base recalcule à la commande)
+  const prixUnite = (ligne) => prixConfig(variantes.find((v) => v.id === ligne.variante_id), produits[ligne.id])
 
   const nbPiecesLigne = (ligne) => {
     const p = produits[ligne.id]
@@ -104,7 +108,7 @@ export default function Panier() {
   const varianteDe = (l) => variantes.find((v) => v.id === l.variante_id)
   const total = lignesValides.reduce((sum, l) => sum + prixLigne(l), 0)
   const nbArticles = lignesValides.reduce((sum, l) => sum + nbPiecesLigne(l), 0)
-  const avance = avanceEstimee(lignesValides, produits) // affichage seulement : la base recalcule
+  const avance = avanceEstimee(lignesValides.map((l) => ({ ...l, prix_unite: prixUnite(l) })), produits) // affichage seulement : la base recalcule
   const completSeul = toutEstPaiementComplet(lignesValides, produits)
 
   return (
@@ -181,8 +185,9 @@ export default function Panier() {
                       <div className="ligne-price-unit">
                         {ligne.mode === 'lot'
                           ? `${Number(p.prix_gros).toLocaleString('fr-FR')} KMF les ${p.qte_min_gros || 6} pièces`
-                          : `${Number(p.prix_detail).toLocaleString('fr-FR')} KMF la pièce`}
+                          : `${prixUnite(ligne).toLocaleString('fr-FR')} KMF la pièce`}
                       </div>
+                      {ligne.mode !== 'lot' && <PrixBarre barre={prixBarreConfig(varianteDe(ligne), brut)} prix={prixUnite(ligne)} />}
                     </div>
 
                     <div className="ligne-bas">
@@ -202,6 +207,7 @@ export default function Panier() {
 
                       <div className="ligne-total">
                         {prixLigne(ligne).toLocaleString('fr-FR')} <span>KMF</span>
+                        <LigneDevises kmf={prixLigne(ligne)} />
                       </div>
 
                       <button onClick={() => retirer(ligne.id, ligne.mode, ligne.variante_id)} className="ligne-remove"
@@ -234,6 +240,8 @@ export default function Panier() {
                   <span>Total</span>
                   <b>{total.toLocaleString('fr-FR')} KMF</b>
                 </div>
+                <LigneDevises kmf={total} />
+                <MentionDevises />
 
                 {avance > 0 && (
                   <div className="summary-avance">

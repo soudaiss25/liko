@@ -84,7 +84,7 @@ test.describe('Création de produits avec tailles, couleurs et photos', () => {
     await expect(page.getByText('8/15 photos')).toBeVisible({ timeout: 60_000 })
     await page.locator('#nom').fill('E2E T-shirt')
     for (const t of ['S', 'M', 'L', 'Noir', 'Blanc']) await page.getByRole('button', { name: t, exact: true }).click()
-    await expect(page.getByText('6 combinaisons seront proposées aux clients : S, M, L en Noir et Blanc.')).toBeVisible()
+    await expect(page.getByText('6 configurations seront proposées aux clients (toutes les options se combinent).')).toBeVisible()
     await page.locator('#prix_detail').fill('2500')
     if (process.env.E2E_CAPTURES) {
       // capture propre : les barres collantes ne doivent pas se répéter sur la page entière
@@ -93,7 +93,7 @@ test.describe('Création de produits avec tailles, couleurs et photos', () => {
     }
     await sansDebordement(page)
     await page.getByRole('button', { name: 'Créer le produit' }).click()
-    await expect(page.getByText('Produit enregistré avec 6 combinaisons.')).toBeVisible({ timeout: 30_000 })
+    await expect(page.getByText('Produit enregistré avec 6 configurations.')).toBeVisible({ timeout: 30_000 })
     const dureeTshirt = (Date.now() - debutTshirt) / 1000
 
     /* ── 2. Chaussures : pointures 40 à 43, 3 photos ── */
@@ -107,7 +107,7 @@ test.describe('Création de produits avec tailles, couleurs et photos', () => {
     for (const t of ['40', '41', '42', '43']) await page.getByRole('button', { name: t, exact: true }).click()
     await page.locator('#prix_detail').fill('8000')
     await page.getByRole('button', { name: 'Créer le produit' }).click()
-    await expect(page.getByText('Produit enregistré avec 4 combinaisons.')).toBeVisible({ timeout: 30_000 })
+    await expect(page.getByText('Produit enregistré avec 4 configurations.')).toBeVisible({ timeout: 30_000 })
     const dureeChaussures = (Date.now() - debutChaussures) / 1000
     console.log(`DUREES (robot, sans temps de réflexion) : T-shirt ${dureeTshirt.toFixed(0)} s, chaussures ${dureeChaussures.toFixed(0)} s`)
 
@@ -119,10 +119,10 @@ test.describe('Création de produits avec tailles, couleurs et photos', () => {
     }
     await expect(page.getByRole('button', { name: 'L', exact: true })).toHaveAttribute('aria-pressed', 'true')
     await page.getByRole('button', { name: 'L', exact: true }).click()
-    await expect(page.getByText('4 combinaisons seront proposées aux clients : S, M en Noir et Blanc.')).toBeVisible()
+    await expect(page.getByText('4 configurations seront proposées aux clients (toutes les options se combinent).')).toBeVisible()
     await page.getByRole('button', { name: 'Mettre la photo 2 en principale' }).click()
     await page.getByRole('button', { name: 'Enregistrer', exact: true }).click()
-    await expect(page.getByText('Produit enregistré avec 4 combinaisons.')).toBeVisible({ timeout: 30_000 })
+    await expect(page.getByText('Produit enregistré avec 4 configurations.')).toBeVisible({ timeout: 30_000 })
 
     /* ── 4. Fiche client du T-shirt ── */
     await page.goto('/')
@@ -131,7 +131,7 @@ test.describe('Création de produits avec tailles, couleurs et photos', () => {
     await expect(page.getByRole('button', { name: 'L', exact: true })).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Noir', exact: true })).toBeVisible()
     await page.getByRole('button', { name: 'Ajouter au panier' }).click()
-    await expect(page.getByRole('alert').filter({ hasText: 'Choisis une taille et une couleur.' })).toBeVisible()
+    await expect(page.getByRole('alert').filter({ hasText: 'Choisis : couleur et taille.' })).toBeVisible()
     await page.getByRole('button', { name: 'M', exact: true }).click()
     await page.getByRole('button', { name: 'Noir', exact: true }).click()
     await page.getByRole('button', { name: 'Ajouter au panier' }).click()
@@ -144,7 +144,7 @@ test.describe('Création de produits avec tailles, couleurs et photos', () => {
     await page.waitForURL('**/produits/**')
     await expect(page.getByText('Pointure', { exact: true })).toBeVisible()
     await page.getByRole('button', { name: 'Ajouter au panier' }).click()
-    await expect(page.getByRole('alert').filter({ hasText: 'Choisis une pointure.' })).toBeVisible()
+    await expect(page.getByRole('alert').filter({ hasText: 'Choisis : pointure.' })).toBeVisible()
     await page.getByRole('button', { name: '42', exact: true }).click()
     await page.getByRole('button', { name: '42', exact: true }).scrollIntoViewIfNeeded()
     await page.screenshot({ path: process.env.E2E_CAPTURES ? `${process.env.E2E_CAPTURES}/fiche-client-360.png` : undefined })

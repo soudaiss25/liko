@@ -80,6 +80,14 @@ export default function PanneauFiltres({ filtres, facettes, avecPublic, onChange
         </div>
       </fieldset>
 
+      <fieldset className="pf-bloc">
+        <legend className="pf-titre">Promotions</legend>
+        <label className="pf-ligne">
+          <input type="checkbox" checked={!!filtres.promo} onChange={() => onChanger({ promo: !filtres.promo })} />
+          <span>En promotion</span>
+        </label>
+      </fieldset>
+
       {avecPublic && (
         <fieldset className="pf-bloc">
           <legend className="pf-titre">Pour qui ?</legend>

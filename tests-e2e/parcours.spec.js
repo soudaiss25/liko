@@ -21,8 +21,8 @@ test('1. Un client commande et suit sa commande', async ({ page }) => {
 
   // Produit à tailles / couleurs : le client choisit d'abord (depuis la mission 17, le bouton ne se bloque plus, il alerte)
   await page.waitForLoadState('networkidle') // les tailles et couleurs arrivent après le produit
-  for (const groupe of ['Taille', 'Pointure', 'Couleur']) {
-    const pastilles = page.getByRole('group', { name: groupe }).getByRole('button')
+  for (const groupe of ['État', 'Stockage', 'Réseau', 'Couleur', 'Taille', 'Pointure']) {
+    const pastilles = page.getByRole('group', { name: groupe, exact: true }).locator('button:enabled')
     if (await pastilles.count()) await pastilles.first().click()
   }
   await page.getByRole('button', { name: 'Ajouter au panier' }).click()
