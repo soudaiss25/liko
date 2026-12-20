@@ -22,11 +22,15 @@ import Etoiles from '@/components/avis/Etoiles'
 import { formatNote, texteNombreAvis } from '@/lib/avis'
 import { formatKMF, prixPieceEnLot } from '@/lib/produit'
 import { badgePaiement, tonPaiement } from '@/lib/paiement'
+import { prixSelonChoix } from '@/lib/configurations'
+import { LigneDevises, PrixBarre } from '@/components/ui/Prix'
 
 import { C } from '@/lib/theme'
 export default function ProductCard({ produit: p, estFavori = false, onToggleFavori, titreFavori }) {
   const [ajoute, setAjoute] = useState(false)
   const pieceLot = prixPieceEnLot(p)
+  // Prix de départ : « dès … » quand les configurations ont des prix différents ; prix barré de la promotion
+  const { prix, des, barre } = prixSelonChoix(p.variantes || [], p, {})
 
   const ajouter = () => {
     ajouterAuPanier(p.id, 'unite', 1)
@@ -69,14 +73,17 @@ export default function ProductCard({ produit: p, estFavori = false, onToggleFav
         )}
 
         <div className="pc-price-row">
-          <span className="pc-price">{formatKMF(p.prix_detail)}</span>
+          {des && <span className="pc-des">dès</span>}
+          <span className="pc-price">{formatKMF(prix)}</span>
           <span className="pc-currency">KMF</span>
         </div>
+        <PrixBarre barre={barre} prix={prix} />
+        <LigneDevises kmf={prix} />
 
         <p className={`pc-badge pc-badge-${tonPaiement(p)}`}>{badgePaiement(p)}</p>
 
         {/* Prix de gros : juste un lien discret vers la fiche (décision du projet) */}
-        {pieceLot && (
+        {pieceLot && !(p.variantes || []).some((v) => v.prix != null) && (
           <a href={`/produits/${p.id}`} className="pc-gros">
             Dès {p.qte_min_gros} pièces : {formatKMF(pieceLot)} KMF la pièce
           </a>
@@ -124,6 +131,7 @@ const css = `
   .pc-origin { font-size: 13px; color: ${C.inkSoft}; margin-bottom: 8px; }
 
   .pc-price-row { display: flex; align-items: baseline; gap: 4px; }
+  .pc-des { font-size: 13px; font-weight: 600; color: ${C.inkSoft}; }
   .pc-price { font-size: 20px; font-weight: 800; color: ${C.clay}; }
   .pc-currency { font-size: 13px; font-weight: 600; color: ${C.inkSoft}; }
   .pc-avis { display: flex; align-items: center; gap: 4px; font-size: 13px; color: ${C.inkSoft}; margin: 2px 0 0; }

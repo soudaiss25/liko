@@ -4,7 +4,8 @@
    Le choix des tailles / pointures et des couleurs d'un produit, sous forme de pastilles.
    Rien n'est enregistré ici : le formulaire garde les listes et crée les combinaisons à l'enregistrement.
 
-   Props : categorie, tailles, couleurs (listes de textes choisis), onTailles(liste), onCouleurs(liste),
+   Props : categorie, choix ({ etat_produit, stockage, reseau, couleur, taille } : listes de textes choisis),
+           onChoix(cle, liste), techActives (options État / Stockage / Réseau affichées), onActiver(cle),
            avis (message d'information éventuel, ex. « Les tailles ont été réinitialisées… »)
 */
 
@@ -13,8 +14,9 @@ import { Plus } from 'lucide-react'
 import Icone from '@/components/ui/Icone'
 import Pastille, { CssPastille } from '@/components/ui/Pastille'
 import {
-  COULEURS_COURANTES, codeCouleur, modeTailles, taillesProposees, titreTailles, resumeCombinaisons, ordonnerValeurs,
+  COULEURS_COURANTES, codeCouleur, modeTailles, taillesProposees, titreTailles,
 } from '@/lib/produit'
+import { OPTIONS_TECH, combinaisonsConfigs } from '@/lib/configurations'
 import { C } from '@/lib/theme'
 
 const memeTexte = (a, b) => (a || '').trim().toLowerCase() === (b || '').trim().toLowerCase()
@@ -84,11 +86,14 @@ function Groupe({ titre, aide, proposees, choisies, onChange, autreLabel, autreP
   )
 }
 
-export default function ChoixVariantes({ categorie, tailles, couleurs, onTailles, onCouleurs, avis }) {
+export default function ChoixVariantes({ categorie, choix, onChoix, techActives, onActiver, avis }) {
   const mode = modeTailles(categorie)
-  // Si la catégorie n'a pas de tailles (véhicules), les tailles déjà choisies ne comptent plus
-  const taillesActives = mode === 'aucune' ? [] : tailles
+  const [ajoutOuvert, setAjoutOuvert] = useState(false)
   const pointures = categorie === 'Chaussures'
+  const inactives = OPTIONS_TECH.filter((o) => !techActives.includes(o.cle))
+  // Si la catégorie n'a pas de tailles (véhicules), les tailles déjà choisies ne comptent plus
+  const actifs = mode === 'aucune' ? { ...choix, taille: [] } : choix
+  const n = combinaisonsConfigs(actifs).length
 
   return (
     <div>
@@ -97,13 +102,25 @@ export default function ChoixVariantes({ categorie, tailles, couleurs, onTailles
 
       {avis && <p className="cv-avis" role="status">{avis}</p>}
 
+      {OPTIONS_TECH.filter((o) => techActives.includes(o.cle)).map((o) => (
+        <Groupe key={o.cle}
+          titre={o.titre} aide={o.aide}
+          proposees={o.proposees}
+          choisies={choix[o.cle] || []}
+          onChange={(liste) => onChoix(o.cle, liste)}
+          idChamp={`autre-${o.cle}`}
+          autreLabel={`Autre ${o.titre.toLowerCase()}`}
+          autrePlaceholder={o.placeholder}
+        />
+      ))}
+
       {mode !== 'aucune' && (
         <Groupe
           titre={titreTailles(categorie)}
           aide={pointures ? 'Choisis les pointures que tu as en stock.' : 'Choisis les tailles que tu as en stock.'}
           proposees={taillesProposees(categorie)}
-          choisies={tailles}
-          onChange={onTailles}
+          choisies={choix.taille || []}
+          onChange={(liste) => onChoix('taille', liste)}
           idChamp="autre-taille"
           autreLabel={pointures ? 'Autre pointure' : 'Autre taille'}
           autrePlaceholder={pointures ? '42.5' : '4 ans'}
@@ -114,18 +131,34 @@ export default function ChoixVariantes({ categorie, tailles, couleurs, onTailles
         titre="Couleurs disponibles"
         aide="Choisis les couleurs que tu as en stock."
         proposees={COULEURS_COURANTES.map((c) => c.nom)}
-        choisies={couleurs}
-        onChange={onCouleurs}
+        choisies={choix.couleur || []}
+        onChange={(liste) => onChoix('couleur', liste)}
         idChamp="autre-couleur"
         autreLabel="Autre couleur"
         autrePlaceholder="Violet"
         couleurDe={codeCouleur}
       />
 
-      <p className="cv-resume" role="status" aria-live="polite">{resumeCombinaisons(
-        ordonnerValeurs(taillesActives, taillesProposees(categorie)),
-        ordonnerValeurs(couleurs, COULEURS_COURANTES.map((c) => c.nom)),
-      )}</p>
+      {inactives.length > 0 && (
+        <div className="cv-ajout">
+          <button type="button" className="btn-secondary" aria-expanded={ajoutOuvert} onClick={() => setAjoutOuvert(!ajoutOuvert)}>
+            <Icone icone={Plus} taille={18} /> Ajouter une option
+          </button>
+          {ajoutOuvert && (
+            <div className="pastille-row cv-ajout-liste" role="group" aria-label="Options à ajouter">
+              {inactives.map((o) => (
+                <Pastille key={o.cle} label={o.titre} onClick={() => { onActiver(o.cle); setAjoutOuvert(false) }} />
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      <p className="cv-resume" role="status" aria-live="polite">
+        {n === 0
+          ? 'Aucune option : le client commandera le produit tel quel.'
+          : n === 1 ? '1 configuration sera proposée aux clients.' : `${n} configurations seront proposées aux clients (toutes les options se combinent).`}
+      </p>
     </div>
   )
 }
@@ -144,5 +177,7 @@ const css = `
   .cv-autre-ligne { display: flex; gap: 8px; }
   .cv-autre-ligne .input { flex: 1; min-width: 0; }
   .cv-avis { background: #fbf0d9; border: 1px solid #e6c987; color: #4d3305; border-radius: 8px; padding: 12px 16px; margin: 0 0 16px; font-size: 15px; font-weight: 600; line-height: 1.4; }
+  .cv-ajout { margin: 0 0 16px; }
+  .cv-ajout-liste { margin-top: 10px; }
   .cv-resume { background: ${C.bgGrey}; border: 1px solid ${C.line}; border-radius: 8px; padding: 12px 16px; margin: 0; font-size: 15px; font-weight: 600; color: ${C.inkDeep}; line-height: 1.45; }
 `

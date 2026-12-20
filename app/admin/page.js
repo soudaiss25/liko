@@ -16,7 +16,7 @@
 */
 
 import { useState } from 'react'
-import { LayoutDashboard, ClipboardList, Package, Users, Lock, ExternalLink, Star } from 'lucide-react'
+import { LayoutDashboard, ClipboardList, Package, Users, Lock, ExternalLink, Star, Settings } from 'lucide-react'
 import { createClient } from '@/lib/supabase-browser'
 import Icone from '@/components/ui/Icone'
 import { ChargementListe } from '@/components/ui/Squelette'
@@ -29,6 +29,7 @@ import ListeProduits, { FILTRES_VIDES } from '@/components/admin/ListeProduits'
 import FormulaireProduit from '@/components/admin/FormulaireProduit'
 import Collaborateurs from '@/components/admin/Collaborateurs'
 import Avis from '@/components/admin/Avis'
+import Reglages from '@/components/admin/Reglages'
 import Commandes from '@/components/admin/Commandes'
 
 import { C } from '@/lib/theme'
@@ -229,6 +230,13 @@ export default function Admin() {
               <Icone icone={Star} taille={18} /> Avis
               {avisEnAttente > 0 && <span className="admin-tab-nb admin-tab-alerte">{avisEnAttente}</span>}
             </button>
+            <button
+              onClick={() => allerA('reglages')}
+              aria-current={ongletActif === 'reglages' ? 'page' : undefined}
+              className={`admin-tab ${ongletActif === 'reglages' ? 'admin-tab-on' : ''}`}
+            >
+              <Icone icone={Settings} taille={18} /> Réglages
+            </button>
           </div>
         </nav>
       </header>
@@ -242,7 +250,9 @@ export default function Admin() {
           </p>
         )}
 
-        {vue === 'avis' ? (
+        {vue === 'reglages' ? (
+          <Reglages />
+        ) : vue === 'avis' ? (
           <Avis onChange={chargerNbAvis} />
         ) : vue === 'collaborateurs' ? (
           <Collaborateurs />

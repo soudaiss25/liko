@@ -21,6 +21,8 @@ import Icone from '@/components/ui/Icone'
 import EtatVide from '@/components/ui/EtatVide'
 import { ChargementListe } from '@/components/ui/Squelette'
 import { formatKMF, libelleVariante } from '@/lib/produit'
+import { prixConfig } from '@/lib/configurations'
+import { LigneDevises, MentionDevises } from '@/components/ui/Prix'
 import { affichable } from '@/lib/catalogue'
 import { TEXTE_GLOBAL, TEXTE_COURT } from '@/lib/paiement'
 import {
@@ -81,10 +83,10 @@ export default function PageCommande() {
       const ids = [...new Set(lignes.map((l) => l.id))]
       const [resProduits, resVariantes, resFrais, resUser] = await Promise.all([
         ids.length
-          ? supabase.from('produits').select('id, nom, categorie, images, prix_detail, prix_gros, qte_min_gros, mode_paiement, avance_unitaire, actif').in('id', ids)
+          ? supabase.from('produits').select('id, nom, categorie, images, prix_detail, prix_barre, prix_gros, qte_min_gros, mode_paiement, avance_unitaire, actif').in('id', ids)
           : Promise.resolve({ data: [] }),
         ids.length
-          ? supabase.from('variantes').select('id, produit_id, taille, couleur, disponible').in('produit_id', ids)
+          ? supabase.from('variantes').select('id, produit_id, taille, couleur, stockage, reseau, etat_produit, prix, prix_barre, disponible').in('produit_id', ids)
           : Promise.resolve({ data: [] }),
         supabase.rpc('frais_livraison_iles'),
         supabase.auth.getUser(),
@@ -119,8 +121,9 @@ export default function PageCommande() {
     // Produit retiré, masqué, lot ou variante (taille / couleur) plus disponible : la ligne est signalée
     const indispo = !!problemeLigne(l, p, variantes)
     const variante = variantes.find((v) => v.id === l.variante_id)
-    const total = !p ? 0 : l.mode === 'lot' ? l.quantite * (p.prix_gros || 0) : l.quantite * p.prix_detail
-    return { ...l, produit: p, variante, indispo, total }
+    const prixUnite = prixConfig(variante, p)   // prix de la configuration choisie, sinon celui du produit
+    const total = !p ? 0 : l.mode === 'lot' ? l.quantite * (p.prix_gros || 0) : l.quantite * prixUnite
+    return { ...l, produit: p, variante, indispo, total, prix_unite: prixUnite }
   })
   const lignesIndispo = lignes.filter((l) => l.indispo)
   const sousTotal = lignes.filter((l) => !l.indispo).reduce((s, l) => s + l.total, 0)
@@ -313,14 +316,15 @@ export default function PageCommande() {
         </div>
         {avance > 0 ? (
           <>
-            <div><dt>Total</dt><dd>{formatKMF(total)} KMF</dd></div>
+            <div><dt>Total</dt><dd>{formatKMF(total)} KMF<LigneDevises kmf={total} /></dd></div>
             <div><dt>{completSeul ? 'À payer avant l\u2019achat' : 'À payer maintenant (avance)'}</dt><dd>{formatKMF(avance)} KMF</dd></div>
             <div className="cm-total"><dt>{completSeul ? 'Livraison à payer à la réception' : 'À payer à la livraison'}</dt><dd>{formatKMF(Math.max(total - avance, 0))} KMF</dd></div>
           </>
         ) : (
-          <div className="cm-total"><dt>Total à payer à la livraison</dt><dd>{formatKMF(total)} KMF</dd></div>
+          <div className="cm-total"><dt>Total à payer à la livraison</dt><dd>{formatKMF(total)} KMF<LigneDevises kmf={total} /></dd></div>
         )}
       </dl>
+      <MentionDevises />
     </>
   )
 

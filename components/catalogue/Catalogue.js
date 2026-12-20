@@ -34,7 +34,7 @@ import { DELAI_LIVRAISON } from '@/lib/config'
 import { C } from '@/lib/theme'
 import { useAuMontage } from '@/lib/hooks'
 
-const COLONNES = 'id, nom, description, categorie, sous_categorie, marque, public_cible, origine, prix_detail, prix_gros, qte_min_gros, mode_paiement, avance_unitaire, images, created_at'
+const COLONNES = 'id, nom, description, categorie, sous_categorie, marque, public_cible, origine, prix_detail, prix_barre, prix_gros, qte_min_gros, mode_paiement, avance_unitaire, images, created_at'
 const CATEGORIES_TOUTES = categoriesVisibles()
 const PUBLICS_ONGLETS = [{ valeur: 'tout', label: 'Tout' }, { valeur: 'femme', label: 'Femme' }, { valeur: 'homme', label: 'Homme' }, { valeur: 'enfant', label: 'Enfant' }]
 
@@ -91,7 +91,7 @@ export default function Catalogue() {
     window.history.replaceState(null, '', adresse ? `/?${adresse}` : '/')
   }
   const choisirCategorie = (cat) => changer({ cat, type: '', marques: [], pour: categorieAvecPublic(cat) || cat === 'Tout' ? filtres.pour : 'tout' })
-  const effacerFiltres = () => changer({ type: '', marques: [], pour: 'tout', min: null, max: null })
+  const effacerFiltres = () => changer({ type: '', marques: [], pour: 'tout', min: null, max: null, promo: false })
   const reinitialiser = () => changer({ ...FILTRES_VIDES })
 
   /* Ajoute les étoiles des cartes (après l'affichage, sans retarder le catalogue) */
@@ -104,12 +104,28 @@ export default function Catalogue() {
     if (Object.keys(parId).length > 0) setProduits((prev) => prev.map((p) => (parId[p.id] ? { ...p, avis: parId[p.id] } : p)))
   }
 
+  /* Ajoute les configurations à prix (« dès … », prix barré) des cartes, après l'affichage */
+  const chargerConfigurations = async (liste) => {
+    if (liste.length === 0) return
+    const { data } = await supabase.from('variantes').select('produit_id, prix, prix_barre, disponible').in('produit_id', liste.map((p) => p.id))
+    if (!data || data.length === 0) return
+    const parProduit = {}
+    for (const v of data) (parProduit[v.produit_id] ||= []).push(v)
+    setProduits((prev) => prev.map((p) => (parProduit[p.id] ? { ...p, variantes: parProduit[p.id] } : p)))
+  }
+
   /* Une page de produits. Sans recherche : filtrage et pagination par la base.
      Avec une recherche : la base filtre d'abord (rayon, prix…), puis on cherche dans le texte (sans accents, marque et type compris). */
   const charger = async (f, debut) => {
     if (debut === 0) setChargement(true); else setChargementPlus(true)
     setErreur(false)
-    const options = { ageConfirme: age, recherche: !!f.q }
+    // Filtre « En promotion » : on cherche aussi les produits dont une configuration a un prix barré
+    let idsPromo = []
+    if (f.promo) {
+      const { data } = await supabase.from('variantes').select('produit_id').not('prix_barre', 'is', null).limit(500)
+      idsPromo = [...new Set((data || []).map((v) => v.produit_id))]
+    }
+    const options = { ageConfirme: age, recherche: !!f.q, idsPromo }
     let requete = supabase.from('produits').select(COLONNES, { count: 'exact' })
     requete = appliquerTri(appliquerFiltres(requete, f, options), f.tri)
     let liste = []
@@ -131,6 +147,7 @@ export default function Catalogue() {
     setChargement(false)
     setChargementPlus(false)
     chargerNotes(liste)
+    chargerConfigurations(liste)
   }
 
   const cleRequete = JSON.stringify({ ...filtres, age })
@@ -163,6 +180,7 @@ export default function Catalogue() {
     ...(filtres.pour !== 'tout' ? [{ cle: 'pour', label: PUBLICS_ONGLETS.find((o) => o.valeur === filtres.pour)?.label, retirer: () => changer({ pour: 'tout' }) }] : []),
     ...(filtres.min !== null ? [{ cle: 'min', label: `Plus de ${formatKMF(filtres.min)} KMF`, retirer: () => changer({ min: null }) }] : []),
     ...(filtres.max !== null ? [{ cle: 'max', label: `Moins de ${formatKMF(filtres.max)} KMF`, retirer: () => changer({ max: null }) }] : []),
+    ...(filtres.promo ? [{ cle: 'promo', label: 'En promotion', retirer: () => changer({ promo: false }) }] : []),
   ]
 
   const allerAuxProduits = () =>

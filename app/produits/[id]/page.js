@@ -12,8 +12,12 @@ import EtatVide from '@/components/ui/EtatVide'
 import { Squelette } from '@/components/ui/Squelette'
 import { WifiOff, Smartphone, BadgeCheck, Lock, Play, Heart, Check, Minus, Plus, Truck, Banknote, PackageX, RotateCcw, MessageCircle } from 'lucide-react'
 import { ajouterAuPanier } from '@/lib/cart'
-import Pastille, { CssPastille } from '@/components/ui/Pastille'
-import { formatKMF, phraseQuantiteGroupee, codeCouleur, variantesAnciennes, libellePublic } from '@/lib/produit'
+import ChoixConfig from '@/components/produit/ChoixConfig'
+import { LigneDevises, PrixBarre, MentionDevises } from '@/components/ui/Prix'
+import {
+  nettoyerChoix, completerChoix, configChoisie, optionsObligatoires, prixSelonChoix, aPrixPropres, libelleCourt, OPTIONS,
+} from '@/lib/configurations'
+import { formatKMF, phraseQuantiteGroupee, variantesAnciennes, libellePublic } from '@/lib/produit'
 import { paiementDe, paiementParPiece } from '@/lib/avance'
 import { estFichierVideo, siteDuLien } from '@/lib/videos'
 import { ResumeAvis, SectionAvis } from '@/components/avis/AvisClients'
@@ -37,8 +41,9 @@ export default function FicheProduit() {
   const [chargement, setChargement] = useState(true)
 
   const [photoActive, setPhotoActive] = useState(0) // index de la photo affichée en grand
-  const [tailleChoisie, setTailleChoisie] = useState(null)
-  const [couleurChoisie, setCouleurChoisie] = useState(null)
+  const [choix, setChoix] = useState({}) // { etat_produit, stockage, reseau, couleur, taille } : ce que le client a choisi LUI-MÊME
+  const [avisChoix, setAvisChoix] = useState('') // « ton choix a été retiré… »
+  const [confirmation, setConfirmation] = useState('') // « Ajouté : … » après l'ajout au panier
   const [mode, setMode] = useState('unite') // 'unite' ou 'lot'
   const [quantite, setQuantite] = useState(1) // nb d'unités si mode 'unite', nb de lots si mode 'lot'
   const [favori, setFavori] = useState(false)
@@ -64,17 +69,18 @@ export default function FicheProduit() {
       setChargement(true)
       const { data: p } = await supabase.from('produits')
         // Colonnes listées une à une : jamais de prix d'achat côté visiteur
-        .select('id, nom, description, categorie, sous_categorie, origine, prix_detail, prix_gros, qte_min_gros, mode_paiement, avance_unitaire, actif, images, videos, public_cible, marque')
+        .select('id, nom, description, categorie, sous_categorie, origine, prix_detail, prix_gros, qte_min_gros, mode_paiement, avance_unitaire, actif, images, videos, public_cible, marque, prix_barre')
         .eq('id', id)
         .single()
       setProduit(p)
       setPhotoActive(0)
 
       const { data: v } = await supabase.from('variantes')
-        .select('id, produit_id, taille, couleur, disponible')
+        .select('id, produit_id, taille, couleur, stockage, reseau, etat_produit, prix, prix_barre, disponible')
         .eq('produit_id', id)
         .order('taille').order('couleur')
       setVariantes(v || [])
+      setChoix({})
 
       // Avis publiés : un échec ne doit jamais empêcher d'acheter, on n'affiche simplement rien
       const { data: a, error: erreurAvis } = await supabase.rpc('avis_publics', { p_produit: id })
@@ -91,31 +97,23 @@ export default function FicheProduit() {
   const nbMedias = images.length + videos.length
   const videoActive = photoActive >= images.length ? videos[photoActive - images.length] : null
 
-  const tailles = [...new Set(variantes.map((v) => v.taille).filter(Boolean))]
-  const couleurs = [...new Set(variantes.map((v) => v.couleur).filter(Boolean))]
-
-  /* Une taille est "disponible" s'il reste au moins une variante disponible avec elle
-     (et avec la couleur déjà choisie, s'il y en a une) ; idem pour une couleur. */
-  const aTailles = tailles.length > 0
-  const aCouleurs = couleurs.length > 0
-  // Anciennes données (tailles et couleurs en lignes séparées) : les deux choix ne se filtrent pas entre eux
+  // Anciennes données (tailles et couleurs en lignes séparées) : les choix ne se filtrent pas entre eux
   const anciennes = variantesAnciennes(variantes)
-  const tailleDispo = (t) => variantes.some((v) => v.taille === t && v.disponible && (anciennes || !couleurChoisie || v.couleur === couleurChoisie))
-  const couleurDispo = (c) => variantes.some((v) => v.couleur === c && v.disponible && (anciennes || !tailleChoisie || v.taille === tailleChoisie))
+  // Choix effectifs = ceux du client + ce qui n'a plus qu'une seule possibilité (choisi d'office, sans bloquer les autres choix)
+  const choixEff = anciennes ? choix : completerChoix(variantes, choix)
   const varianteChoisie = variantes.length === 0 ? null : anciennes
-    ? (variantes.find((v) => tailleChoisie && v.taille === tailleChoisie && !v.couleur)
-      || variantes.find((v) => couleurChoisie && v.couleur === couleurChoisie && !v.taille) || null)
-    : variantes.find((v) =>
-      (!aTailles || v.taille === tailleChoisie) && (!aCouleurs || v.couleur === couleurChoisie)) || null
+    ? (variantes.find((v) => choix.taille && v.taille === choix.taille && !v.couleur)
+      || variantes.find((v) => choix.couleur && v.couleur === choix.couleur && !v.taille) || null)
+    : configChoisie(variantes, choixEff) || null
 
-  const choisirTaille = (t) => {
-    setTailleChoisie(t)
-    // Si la couleur déjà choisie n'existe plus dans cette taille, on la décoche
-    if (!anciennes && couleurChoisie && !variantes.some((v) => v.taille === t && v.couleur === couleurChoisie && v.disponible)) setCouleurChoisie(null)
-  }
-  const choisirCouleur = (c) => {
-    setCouleurChoisie(c)
-    if (!anciennes && tailleChoisie && !variantes.some((v) => v.couleur === c && v.taille === tailleChoisie && v.disponible)) setTailleChoisie(null)
+  const choisir = (cle, valeur) => {
+    const demande = { ...choix, [cle]: choix[cle] === valeur ? undefined : valeur }   // un second clic annule le choix
+    setConfirmation('')
+    if (anciennes) { setChoix(demande); return }
+    const { choix: propre, retires } = nettoyerChoix(variantes, demande, cle)
+    setChoix(propre)
+    setAvisChoix(retires.length > 0
+      ? `Ton choix « ${retires.map((r) => r.valeur).join(' », « ')} » a été retiré : il n\u2019existe pas avec ta sélection.` : '')
   }
 
   const router = useRouter()
@@ -129,34 +127,37 @@ export default function FicheProduit() {
   let raisonChoix = false // true = il manque un choix (on l'explique au clic au lieu de griser le bouton)
   if (masquePourClients) raisonBloquee = 'Produit masqué : ajout au panier désactivé.'
   else if (variantes.length > 0) {
-    if (anciennes && !tailleChoisie && !couleurChoisie) raisonBloquee = `Choisis une ${motTaille} ou une couleur.`
-    else if (anciennes) raisonBloquee = ''
-    else if (aTailles && !tailleChoisie && aCouleurs && !couleurChoisie) raisonBloquee = `Choisis une ${motTaille} et une couleur.`
-    else if (aTailles && !tailleChoisie) raisonBloquee = `Choisis une ${motTaille}.`
-    else if (aCouleurs && !couleurChoisie) raisonBloquee = 'Choisis une couleur.'
-    else if (!varianteChoisie) raisonBloquee = 'Cette combinaison n\u2019existe pas.'
-    else if (!varianteChoisie.disponible) raisonBloquee = 'Cette combinaison n\u2019est plus disponible.'
+    if (anciennes) {
+      if (!choix.taille && !choix.couleur) raisonBloquee = `Choisis une ${motTaille} ou une couleur.`
+    } else {
+      const manquants = optionsObligatoires(variantes).filter((k) => !choixEff[k]).map((k) => (k === 'taille' ? motTaille : OPTIONS.find((o) => o.cle === k).titre.toLowerCase()))
+      if (manquants.length > 0) raisonBloquee = `Choisis : ${manquants.length > 1 ? `${manquants.slice(0, -1).join(', ')} et ${manquants[manquants.length - 1]}` : manquants[0]}.`
+      else if (!varianteChoisie) raisonBloquee = 'Cette configuration n\u2019est plus disponible.'
+    }
     raisonChoix = !!raisonBloquee
   }
   const choixManquant = tentative && raisonChoix
 
+  // Prix selon la configuration choisie (« dès … » tant qu'il reste un choix à faire)
+  const prixPropres = aPrixPropres(variantes)
+  const sel = prixSelonChoix(variantes, produit, choixEff)
+  const lotPossible = !!produit?.prix_gros && !prixPropres   // pas de prix par lot quand les configurations ont chacune leur prix
+
   // En base, prix_gros = prix TOTAL du lot
-  const enGros = mode === 'lot' && produit?.prix_gros
+  const enGros = mode === 'lot' && lotPossible
   const tailleLot = produit?.qte_min_gros || 6
   const prixLot = produit?.prix_gros || 0
   const prixParPieceEnLot = tailleLot ? Math.round(prixLot / tailleLot) : 0
 
   // Total = (nb unités × prix unité) OU (nb lots × prix du lot)
-  const prixTotal = enGros
-    ? prixLot * quantite
-    : (produit?.prix_detail || 0) * quantite
+  const prixTotal = enGros ? prixLot * quantite : sel.prix * quantite
 
   const nbPiecesTotal = enGros ? quantite * tailleLot : quantite
 
   // Avance par pièce, pour l'affichage (la base recalcule) : jamais plus que le prix de la pièce
   const paiementComplet = produit?.mode_paiement === 'integral'
   const avancePiece = paiementDe(produit) === 'avance'
-    ? paiementParPiece(produit, enGros ? prixParPieceEnLot : produit.prix_detail)
+    ? paiementParPiece(produit, enGros ? prixParPieceEnLot : sel.prix)
     : 0
 
   const changerMode = (nouveauMode) => {
@@ -173,6 +174,10 @@ export default function FicheProduit() {
       return
     }
     ajouterAuPanier(produit.id, mode, quantite, varianteChoisie?.id || null)
+    const libelle = varianteChoisie ? libelleCourt(varianteChoisie) : ''
+    const autre = [variantes.some((v) => v.couleur) && 'couleur', variantes.some((v) => v.taille) && motTaille].filter(Boolean)
+    setConfirmation(`Ajouté : ${produit.nom}${libelle ? ` — ${libelle}` : ''}.${variantes.length > 0
+      ? ` Tu en veux aussi dans ${autre.length > 0 ? `une autre ${autre.join(' ou ')}` : 'une autre configuration'} ? Choisis-la et ajoute-la.` : ''}`)
     setAjoute(true)
     setTimeout(() => setAjoute(false), 1800)
   }
@@ -217,8 +222,7 @@ export default function FicheProduit() {
   return (
     <div className="app">
       <style>{css}</style>
-      <CssPastille />
-
+      
       <Header />
       {estAdulte && !age && <AlerteAge onConfirmer={confirmerAgeSession} onRetour={() => router.push('/')} />}
 
@@ -316,19 +320,23 @@ export default function FicheProduit() {
                   <span className="info-gros-active">les {tailleLot} pièces</span>
                 </>
               ) : (
-                <span className="info-price">
-                  {formatKMF(produit.prix_detail)}
-                  <span className="info-currency"> KMF</span>
-                </span>
+                <>
+                  <span className="info-price">
+                    {sel.des && <span className="info-des">dès </span>}{formatKMF(sel.prix)}
+                    <span className="info-currency"> KMF</span>
+                  </span>
+                  <PrixBarre barre={sel.barre} prix={sel.prix} />
+                </>
               )}
             </div>
+            <LigneDevises kmf={enGros ? prixLot : sel.prix} className="info-devises" />
             <ResumeAvis donnees={avisPublics} />
             <p className="price-note"><b className={`pc-badge pc-badge-${tonPaiement(produit)}`}>{badgePaiement(produit)}</b> {detailPaiement(produit)}</p>
-            {produit.prix_gros && (
+            {lotPossible && (
               <p className="price-note">{phraseQuantiteGroupee(produit)}</p>
             )}
 
-            {fiche.etat || fiche.sim ? (
+            {(fiche.etat || fiche.sim) && !variantes.some((v) => v.reseau || v.etat_produit) ? (
               <div className={`fiche-tel ${simSansCarte(fiche.sim) ? 'fiche-tel-alerte' : ''}`}>
                 {fiche.sim && (
                   <p>
@@ -343,40 +351,17 @@ export default function FicheProduit() {
               <p className="info-desc">{fiche.reste}</p>
             )}
 
-            {/* Tailles et couleurs : mêmes pastilles que dans l'admin */}
+            {/* Configuration : état, stockage, réseau, couleur, taille */}
             {variantes.length > 0 && (
-              <div id="choix-variante" className={`choix-variante ${choixManquant ? 'choix-variante-manque' : ''}`}>
-                {tailles.length > 0 && (
-                  <div className="option-block">
-                    <div className="option-label" id="label-taille">{produit.categorie === 'Chaussures' ? 'Pointure' : 'Taille'}</div>
-                    <div className="pastille-row" role="group" aria-labelledby="label-taille">
-                      {tailles.map((t) => (
-                        <Pastille key={t} label={t} choisie={tailleChoisie === t}
-                          disabled={!tailleDispo(t)} titre={tailleDispo(t) ? undefined : 'Indisponible'}
-                          onClick={() => choisirTaille(t)} />
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {couleurs.length > 0 && (
-                  <div className="option-block">
-                    <div className="option-label" id="label-couleur">Couleur</div>
-                    <div className="pastille-row" role="group" aria-labelledby="label-couleur">
-                      {couleurs.map((c) => (
-                        <Pastille key={c} label={c} choisie={couleurChoisie === c} couleur={codeCouleur(c) || 'autre'}
-                          disabled={!couleurDispo(c)} titre={couleurDispo(c) ? undefined : 'Indisponible'}
-                          onClick={() => choisirCouleur(c)} />
-                      ))}
-                    </div>
-                  </div>
-                )}
-
+              <>
+                <ChoixConfig variantes={variantes} produit={produit} choix={choixEff} manuels={choix} onChoisir={choisir}
+                  manque={choixManquant} independantes={anciennes} />
+                {avisChoix && <p className="avis-choix" role="status">{avisChoix}</p>}
                 {choixManquant && <p className="add-raison" role="alert">{raisonBloquee}</p>}
-              </div>
+              </>
             )}
 
-            {produit.prix_gros ? (
+            {lotPossible ? (
               <div className="option-block">
                 <div className="option-label">Combien de pièces d&apos;un coup ?</div>
                 <div className="mode-row">
@@ -387,7 +372,7 @@ export default function FicheProduit() {
                   >
                     <span className="mode-card-name">Une pièce</span>
                     <span className="mode-card-desc">Au prix normal</span>
-                    <span className="mode-card-price">{formatKMF(produit.prix_detail)} KMF</span>
+                    <span className="mode-card-price">{formatKMF(sel.prix)} KMF</span>
                   </button>
                   <button
                     onClick={() => changerMode('lot')}
@@ -433,16 +418,23 @@ export default function FicheProduit() {
                 <span>Total</span>
                 <b>{formatKMF(prixTotal)} KMF</b>
               </div>
+              <LigneDevises kmf={prixTotal} className="cta-devises" />
               <div className="cta-row">
                 <button onClick={() => setFavori(!favori)} className="fav-btn"
                   aria-pressed={favori} aria-label={favori ? 'Retirer des favoris' : 'Ajouter aux favoris'}>
                   <Icone icone={Heart} taille={24} fill={favori ? C.clay : 'none'} color={favori ? C.clay : C.inkDeep} />
                 </button>
                 <button onClick={ajouterPanier} disabled={masquePourClients} className={`add-btn ${ajoute ? 'add-btn-done' : ''}`}>
-                  {ajoute ? <><Icone icone={Check} /> Ajouté au panier</> : 'Ajouter au panier'}
+                  {ajoute ? <><Icone icone={Check} /> Ajouté au panier</> : varianteChoisie ? `Ajouter — ${libelleCourt(varianteChoisie)}` : 'Ajouter au panier'}
                 </button>
               </div>
               {masquePourClients && <p className="add-raison" role="status">{raisonBloquee}</p>}
+              {confirmation && (
+                <p className="ajout-ok" role="status">
+                  <Icone icone={Check} /> <span>{confirmation} <Link href="/panier" className="trust-lien">Voir le panier</Link></span>
+                </p>
+              )}
+              <MentionDevises />
               {!user && (
                 <p className="guest-note">
                   Pas besoin de compte : tu commandes avec ton prénom et ton téléphone.
@@ -571,6 +563,12 @@ const css = `
   .pc-badge-bleu { background: #e8f0f5; color: #143a4b; }
   .pc-badge-or { background: #fbf3dc; color: #7a5a00; }
   .pc-badge-vert { background: #e6f3ec; color: #2c6e4d; }
+  .info-des { font-size: 18px; font-weight: 600; color: ${C.inkSoft}; }
+  .info-devises { margin: -4px 0 10px; }
+  .cta-devises { text-align: right; margin: -4px 0 10px; }
+  .avis-choix { font-size: 14px; color: ${C.inkSoft}; margin: -8px 0 16px; line-height: 1.4; }
+  .ajout-ok { display: flex; align-items: flex-start; gap: 10px; margin: 12px 0 0; padding: 12px 14px; background: #e9f5ee; border: 1px solid #a9d5bc; border-radius: 10px; font-size: 15px; font-weight: 600; color: #1f5238; line-height: 1.45; }
+  .ajout-ok svg { flex: none; margin-top: 2px; }
   .fiche-tel { border: 1.5px solid ${C.line}; border-radius: 10px; padding: 12px 16px; margin: 0 0 16px; background: ${C.white}; }
   .fiche-tel p { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 15px; color: ${C.inkDeep}; min-height: 28px; }
   .fiche-tel-alerte { border-color: #d8a93a; background: #fbf3dc; }

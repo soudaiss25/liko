@@ -20,11 +20,11 @@
 */
 
 import { useState } from 'react'
-import { ArrowLeft, X, Plus, Star, RotateCw, ChevronDown, Banknote, Wallet, CreditCard } from 'lucide-react'
+import { ArrowLeft, X, Plus, Star, RotateCw, Banknote, Wallet, CreditCard } from 'lucide-react'
 import { createClient } from '@/lib/supabase-browser'
 import Icone from '@/components/ui/Icone'
 import ChoixVariantes from '@/components/admin/ChoixVariantes'
-import VariantesProduit from '@/components/admin/VariantesProduit'
+import TableauConfigs from '@/components/admin/TableauConfigs'
 import ChampLibre from '@/components/admin/ChampLibre'
 import SectionVideos from '@/components/admin/SectionVideos'
 import { supprimerVideosStockage } from '@/lib/videos'
@@ -32,11 +32,16 @@ import { envoyerPhotoProduit, supprimerPhotosProduit } from '@/lib/photos'
 import { useAuMontage } from '@/lib/hooks'
 import {
   CATEGORIES, ORIGINES, sousCategoriesDe, PUBLICS, categorieAvecPublic,
-  nettoyerDescription, estTelephone, composerDescription, extraireFicheTelephone, ETATS, SIM_OPTIONS, normaliserLibelle,
+  nettoyerDescription, estTelephone, extraireFicheTelephone, normaliserLibelle,
   marquesDe, typeObligatoire, nettoyerLibelle, libelleProche, categorieCanonique, CATEGORIE_ADULTE, formatKMF, prixPieceEnLot,
-  modeTailles, combinaisonsVariantes, planVariantes, variantesAnciennes,
+  modeTailles, variantesAnciennes,
   ordonnerValeurs, taillesProposees, COULEURS_COURANTES,
 } from '@/lib/produit'
+import {
+  CLES_OPTIONS, combinaisonsConfigs, planConfigs, cleConfig, preparerPrix, optionsTechParDefaut, choixDepuisFicheTelephone,
+  ordonnerOption, aPrixPropres,
+} from '@/lib/configurations'
+import { prixBarreValide } from '@/lib/devises'
 import { C } from '@/lib/theme'
 
 const MAX_PHOTOS = 15
@@ -47,7 +52,7 @@ function versFormulaire(p) {
   if (!p) {
     return {
       nom: '', description: '', etat: '', sim: '', categorie: CATEGORIES[0], sous_categorie: '', marque: '', public_cible: '', origine: ORIGINES[0],
-      prix_detail: '', avecGros: false, prix_piece_lot: '', qte_min_gros: '',
+      prix_detail: '', prix_barre: '', avecGros: false, prix_piece_lot: '', qte_min_gros: '',
       prix_achat: '', actif: true, images: [], videos: [],
       mode_paiement: 'livraison', avance_unitaire: '',
     }
@@ -61,6 +66,7 @@ function versFormulaire(p) {
     public_cible: p.public_cible || '',
     origine: p.origine || ORIGINES[0],
     prix_detail: p.prix_detail ?? '',
+    prix_barre: p.prix_barre ?? '',
     avecGros: !!p.prix_gros,
     // En base on a le total du lot → on le repasse en prix par pièce pour le formulaire
     prix_piece_lot: prixPieceEnLot(p) ?? '',
@@ -82,6 +88,8 @@ const MODES_PAIEMENT = [
 ]
 
 const valeursUniques = (liste) => [...new Set(liste.filter(Boolean))]
+/* Les options État / Stockage / Réseau qui ont déjà des valeurs : elles s'affichent d'office */
+const OPTIONS_ACTIVES = (choix) => ['etat_produit', 'stockage', 'reseau'].filter((k) => (choix[k] || []).length > 0)
 
 /* Une étape du formulaire : une carte avec son numéro et son titre */
 function Etape({ numero, titre, aide, droite, children }) {
@@ -119,9 +127,10 @@ export default function FormulaireProduit({ produit, produits = [], onAnnuler, o
   const nbEchecs = envois.filter((e) => e.etat === 'erreur').length
 
   /* Tailles et couleurs choisies (pastilles) */
-  const [tailles, setTailles] = useState([])
-  const [couleurs, setCouleurs] = useState([])
-  const [initiales, setInitiales] = useState({ tailles: [], couleurs: [] })   // choix à l'ouverture (modification)
+  const [choix, setChoix] = useState({})   // { etat_produit, stockage, reseau, couleur, taille } : listes de valeurs choisies
+  const [reglages, setReglages] = useState({})   // { [cleConfig]: { prix, prix_barre, disponible } }
+  const [techChoisies, setTechActives] = useState([])   // options ajoutées à la main (« + Ajouter une option »)
+  const [initiales, setInitiales] = useState({})   // choix à l'ouverture (modification)
   const [variantesModifiees, setVariantesModifiees] = useState(false)
   const [chargementVariantes, setChargementVariantes] = useState(!!produit)
   const [erreurVariantes, setErreurVariantes] = useState(false)
@@ -132,15 +141,29 @@ export default function FormulaireProduit({ produit, produits = [], onAnnuler, o
     if (!produit) return
     setChargementVariantes(true)
     setErreurVariantes(false)
-    const { data, error } = await supabase.from('variantes').select('taille, couleur, disponible').eq('produit_id', produit.id)
+    const { data, error } = await supabase.from('variantes')
+      .select('taille, couleur, stockage, reseau, etat_produit, prix, prix_barre, disponible').eq('produit_id', produit.id)
     if (error) {
       setErreurVariantes(true)
     } else {
-      const dispo = (data || []).filter((v) => v.disponible)
+      const toutes = data || []
       // La base ne garantit pas l'ordre des lignes : on remet les pastilles dans l'ordre des listes
-      const t = ordonnerValeurs(valeursUniques(dispo.map((v) => v.taille)), taillesProposees(produit.categorie))
-      const c = ordonnerValeurs(valeursUniques(dispo.map((v) => v.couleur)), COULEURS_COURANTES.map((x) => x.nom))
-      setTailles(t); setCouleurs(c); setInitiales({ tailles: t, couleurs: c })
+      const suivant = {}
+      for (const k of CLES_OPTIONS) {
+        const valeurs = valeursUniques(toutes.map((v) => v[k]))
+        suivant[k] = k === 'taille' ? ordonnerValeurs(valeurs, taillesProposees(produit.categorie))
+          : k === 'couleur' ? ordonnerValeurs(valeurs, COULEURS_COURANTES.map((x) => x.nom)) : ordonnerOption(k, valeurs)
+      }
+      const reglagesBase = {}
+      for (const v of toutes) reglagesBase[cleConfig(v)] = { prix: v.prix ?? '', prix_barre: v.prix_barre ?? '', disponible: v.disponible !== false }
+      if (toutes.length === 0 && estTelephone(produit.categorie, produit.sous_categorie)) {
+        // Téléphone créé avant les configurations : on pré-coche l'état et le réseau écrits dans la description
+        const anciens = choixDepuisFicheTelephone(extraireFicheTelephone(produit.description))
+        for (const k of Object.keys(anciens)) suivant[k] = anciens[k]
+        if (Object.keys(anciens).length > 0) setVariantesModifiees(true)
+      }
+      setChoix(suivant); setInitiales(suivant); setReglages(reglagesBase)
+      setTechActives((a) => [...new Set([...a, ...OPTIONS_ACTIVES(suivant)])])
       // Anciennes lignes (taille seule / couleur seule) : un simple « Enregistrer » les transforme en combinaisons
       if (variantesAnciennes(data || [])) setVariantesModifiees(true)
     }
@@ -148,14 +171,16 @@ export default function FormulaireProduit({ produit, produits = [], onAnnuler, o
   }
   useAuMontage(chargerVariantes, [produit?.id])
 
-  const choisirTailles = (liste) => { setTailles(liste); setVariantesModifiees(true); setAvisCategorie('') }
-  const choisirCouleurs = (liste) => { setCouleurs(liste); setVariantesModifiees(true) }
+  const choisirOption = (cle, liste) => { setChoix((c) => ({ ...c, [cle]: liste })); setVariantesModifiees(true); if (cle === 'taille') setAvisCategorie('') }
+  const activerOption = (cle) => setTechActives((a) => (a.includes(cle) ? a : [...a, cle]))
+  const changerReglage = (cle, patch) => { setReglages((r) => ({ ...r, [cle]: { prix: '', prix_barre: '', disponible: true, ...(r[cle] || {}), ...patch } })); setVariantesModifiees(true) }
+  const remplacerReglages = (r) => { setReglages(r); setVariantesModifiees(true) }
 
   /* Quand la catégorie change, on le dit au lieu d'effacer en silence */
   const changerCategorie = (categorie) => {
     setForm((f) => ({ ...f, categorie, sous_categorie: '', marque: '', public_cible: categorieAvecPublic(categorie) ? f.public_cible : '' }))
-    if (tailles.length > 0) {
-      setTailles([])
+    if ((choix.taille || []).length > 0) {
+      setChoix((c) => ({ ...c, taille: [] }))
       setVariantesModifiees(true)
       setAvisCategorie('Les tailles ont été réinitialisées pour cette catégorie.')
     } else {
@@ -163,8 +188,14 @@ export default function FormulaireProduit({ produit, produits = [], onAnnuler, o
     }
   }
 
-  const taillesActives = modeTailles(form.categorie) === 'aucune' ? [] : tailles
-  const combinaisons = combinaisonsVariantes(taillesActives, couleurs)
+  // État / Stockage / Réseau : affichés d'office pour Tech › Téléphones, Tablettes, Ordinateurs
+  const techActives = optionsTechParDefaut(form.categorie, form.sous_categorie) ? ['etat_produit', 'stockage', 'reseau'] : techChoisies
+  const choixActifs = modeTailles(form.categorie) === 'aucune' ? { ...choix, taille: [] } : choix
+  const combinaisons = combinaisonsConfigs(choixActifs)
+  const reglageDe = (c) => reglages[cleConfig(c)] || { prix: '', prix_barre: '', disponible: true }
+  const configsReglees = combinaisons.map((c) => ({ ...c, ...reglageDe(c) }))
+  const prixPropres = aPrixPropres(configsReglees)
+  const resultatPrix = preparerPrix(configsReglees, form.prix_detail)
 
   /* ── Calculs du lot, refaits à chaque frappe (affichage en direct) ── */
   const prixUnite = Number(form.prix_detail) || 0
@@ -244,18 +275,28 @@ export default function FormulaireProduit({ produit, produits = [], onAnnuler, o
   /* ── Tailles et couleurs : on aligne la base sur les pastilles ── */
   const synchroniserVariantes = async (id) => {
     const { data: actuelles, error } = await supabase.from('variantes')
-      .select('id, taille, couleur, disponible').eq('produit_id', id)
+      .select('id, taille, couleur, stockage, reseau, etat_produit, prix, prix_barre, disponible').eq('produit_id', id)
     if (error) throw error
 
-    const { aAjouter, aRetirer, aReactiver } = planVariantes(actuelles || [], combinaisons, initiales)
+    const { aAjouter, aRetirer } = planConfigs(actuelles || [], combinaisons, initiales)
+    const prixFinal = new Map(combinaisons.map((c, i) => [cleConfig(c), resultatPrix.prix[i]]))
+    const reglage = (c) => ({
+      prix: prixFinal.get(cleConfig(c)) ?? null,
+      prix_barre: reglageDe(c).prix_barre === '' ? null : Number(reglageDe(c).prix_barre),
+      disponible: reglageDe(c).disponible !== false,
+    })
 
     if (aAjouter.length > 0) {
       const { error: e } = await supabase.from('variantes').insert(
-        aAjouter.map((v) => ({ produit_id: id, taille: v.taille, couleur: v.couleur, disponible: true })))
+        aAjouter.map((v) => ({ produit_id: id, taille: v.taille, couleur: v.couleur, stockage: v.stockage, reseau: v.reseau, etat_produit: v.etat_produit, ...reglage(v) })))
       if (e) throw e
     }
-    if (aReactiver.length > 0) {
-      const { error: e } = await supabase.from('variantes').update({ disponible: true }).in('id', aReactiver.map((v) => v.id))
+    // Configurations déjà là : on met à jour le prix, le prix barré et la disponibilité s'ils ont changé
+    const gardees = (actuelles || []).filter((a) => combinaisons.some((c) => cleConfig(c) === cleConfig(a)))
+    for (const a of gardees) {
+      const voulue = reglage(combinaisons.find((c) => cleConfig(c) === cleConfig(a)))
+      if ((a.prix ?? null) === voulue.prix && (a.prix_barre ?? null) === voulue.prix_barre && a.disponible === voulue.disponible) continue
+      const { error: e } = await supabase.from('variantes').update(voulue).eq('id', a.id)
       if (e) throw e
     }
     // Retrait : si la base refuse (23503 = déjà commandée), on la passe en indisponible, sans bruit
@@ -274,10 +315,14 @@ export default function FormulaireProduit({ produit, produits = [], onAnnuler, o
   const enregistrer = async () => {
     if (!form.nom.trim()) { setErreur('Le nom du produit est requis.'); return }
     if (typeObligatoire(form.categorie) && !nettoyerLibelle(form.sous_categorie)) { setErreur('Choisis le type de produit pour qu\u2019il apparaisse dans les bons filtres.'); return }
-    if (telephone && (!form.etat || !form.sim)) { setErreur('Pour un téléphone ou une tablette, choisis l\u2019état et si la carte SIM est acceptée.'); return }
+    if (telephone && ((choixActifs.etat_produit || []).length === 0 || (choixActifs.reseau || []).length === 0)) { setErreur('Pour un téléphone ou une tablette, choisis au moins un état et un réseau (avec ou sans carte SIM).'); return }
     if (doublon && !doublonIgnore) { setErreur('Un produit du même nom existe déjà : ouvre-le, ou choisis « Créer quand même ».'); return }
     if (typeEnAttente || marqueEnAttente) { setErreur('Un nom ressemble à un autre déjà utilisé : choisis « Oui » ou « Non » sous le champ.'); return }
     if (prixUnite <= 0) { setErreur('Indique un prix à l\u2019unité valide.'); return }
+    if (!prixBarreValide(form.prix_barre, resultatPrix.prixDetail)) { setErreur('Le prix avant réduction doit être plus élevé que le prix de vente.'); return }
+    const barreFaux = configsReglees.findIndex((c, i) => c.prix_barre !== '' && Number(c.prix_barre) <= resultatPrix.prix[i] + (resultatPrix.prix[i] == null ? prixUnite : 0))
+    if (barreFaux !== -1) { setErreur('Dans le tableau des configurations, un prix barré n\u2019est pas plus élevé que le prix de vente.'); return }
+    if (form.avecGros && prixPropres) { setErreur('Le prix par lot n\u2019est pas possible quand les configurations ont chacune leur prix. Décoche « vendu par lot ».'); return }
     if (form.avecGros) {
       if (nbLot < 2) { setErreur('Un lot contient au moins 2 pièces.'); return }
       if (pieceLot <= 0) { setErreur('Indique le prix d\u2019une pièce quand on achète le lot.'); return }
@@ -288,8 +333,8 @@ export default function FormulaireProduit({ produit, produits = [], onAnnuler, o
     }
     if (avecAvance) {
       if (!(avance > 0)) { setErreur('Indique l\u2019avance demandée par pièce (plus de 0 KMF).'); return }
-      if (avance > prixUnite) {
-        setErreur(`L'avance par pièce (${formatKMF(avance)} KMF) ne peut pas dépasser le prix à l'unité (${formatKMF(prixUnite)} KMF).`)
+      if (avance > resultatPrix.prixDetail) {
+        setErreur(`L'avance par pièce (${formatKMF(avance)} KMF) ne peut pas dépasser le prix le plus bas (${formatKMF(resultatPrix.prixDetail)} KMF).`)
         return
       }
     }
@@ -302,13 +347,14 @@ export default function FormulaireProduit({ produit, produits = [], onAnnuler, o
 
     const payload = {
       nom: form.nom.trim(),
-      description: composerDescription({ etat: telephone ? form.etat : '', sim: telephone ? form.sim : '', reste: nettoyerDescription(form.description) }) || null,
+      description: nettoyerDescription(form.description) || null,   // l'état et la carte SIM vivent maintenant dans les configurations
       categorie: form.categorie,
       sous_categorie: nettoyerLibelle(form.sous_categorie) || null,
       marque: (nettoyerLibelle(form.marque) && nettoyerLibelle(form.sous_categorie)) ? nettoyerLibelle(form.marque) : null,
       public_cible: categorieAvecPublic(form.categorie) ? (form.public_cible || null) : null,
       origine: form.origine,
-      prix_detail: prixUnite,
+      prix_detail: resultatPrix.prixDetail,   // le plus bas prix des configurations disponibles (ou le prix saisi)
+      prix_barre: form.prix_barre === '' ? null : Number(form.prix_barre),
       prix_gros: form.avecGros ? totalLot : null,       // TOTAL du lot en base
       qte_min_gros: form.avecGros ? nbLot : null,
       prix_achat: form.prix_achat ? Number(form.prix_achat) : null,
@@ -348,7 +394,7 @@ export default function FormulaireProduit({ produit, produits = [], onAnnuler, o
     setEnvoi(false)
     const n = combinaisons.length
     onEnregistre(syncVariantes && n > 0
-      ? `Produit enregistré avec ${n} combinaison${n > 1 ? 's' : ''}.`
+      ? `Produit enregistré avec ${n} configuration${n > 1 ? 's' : ''}.`
       : 'Produit enregistré.')
   }
 
@@ -545,29 +591,6 @@ export default function FormulaireProduit({ produit, produits = [], onAnnuler, o
           </div>
         )}
 
-        {telephone && (
-          <>
-            <div className="field" role="group" aria-label="État">
-              <span className="label">État (obligatoire)</span>
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                {ETATS.map((e) => (
-                  <button key={e} type="button" aria-pressed={form.etat === e} onClick={() => setForm({ ...form, etat: e })}
-                    className={`fp-public ${form.etat === e ? 'fp-public-on' : ''}`}>{e}</button>
-                ))}
-              </div>
-            </div>
-            <div className="field" role="group" aria-label="Carte SIM">
-              <span className="label">Carte SIM (obligatoire)</span>
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                {SIM_OPTIONS.map((o) => (
-                  <button key={o} type="button" aria-pressed={form.sim === o} onClick={() => setForm({ ...form, sim: o })}
-                    className={`fp-public ${form.sim === o ? 'fp-public-on' : ''}`}>{o}</button>
-                ))}
-              </div>
-            </div>
-          </>
-        )}
-
         {form.categorie === CATEGORIE_ADULTE && (
           <p className="fp-adulte" role="note">
             Rayon Adulte : réservé aux 18 ans et plus, avec alerte à l&apos;entrée. Photos sobres uniquement (emballage du produit).
@@ -576,37 +599,26 @@ export default function FormulaireProduit({ produit, produits = [], onAnnuler, o
       </Etape>
 
       {/* ═══ 3. Tailles et couleurs ═══ visible dès la création */}
-      <Etape numero={3} titre="Tailles et couleurs disponibles"
-        aide="Facultatif. Laisse vide si le produit n'a ni taille ni couleur.">
+      <Etape numero={3} titre="Options et configurations"
+        aide="Facultatif. Taille, couleur, et pour les téléphones : état, stockage, réseau. Chaque combinaison peut avoir son prix.">
         {chargementVariantes ? (
-          <p className="fp-aide" role="status">Chargement des tailles et couleurs…</p>
+          <p className="fp-aide" role="status">Chargement des options…</p>
         ) : erreurVariantes ? (
           <div>
-            <p className="err" role="alert">Les tailles et couleurs ne se sont pas chargées.</p>
+            <p className="err" role="alert">Les options ne se sont pas chargées.</p>
             <button type="button" onClick={chargerVariantes} className="btn-secondary"><Icone icone={RotateCw} taille={18} /> Réessayer</button>
           </div>
         ) : (
-          <ChoixVariantes
-            categorie={form.categorie}
-            tailles={tailles} couleurs={couleurs}
-            onTailles={choisirTailles} onCouleurs={choisirCouleurs}
-            avis={avisCategorie}
-          />
-        )}
-
-        {/* Réglage fin : mettre en rupture une combinaison précise (ex. « M Noir ») */}
-        {produit && !chargementVariantes && !erreurVariantes && (
-          <details className="fp-fin">
-            <summary>
-              <span>Gérer la disponibilité de chaque combinaison</span>
-              <Icone icone={ChevronDown} taille={18} />
-            </summary>
-            <p className="fp-aide">
-              Ici, chaque clic est enregistré tout de suite. Sers-toi-en pour mettre en rupture une combinaison précise.
-              Enregistre d&apos;abord les pastilles ci-dessus si tu viens de les changer.
-            </p>
-            <VariantesProduit produitId={produit.id} />
-          </details>
+          <>
+            <ChoixVariantes
+              categorie={form.categorie}
+              choix={choix} onChoix={choisirOption}
+              techActives={techActives} onActiver={activerOption}
+              avis={avisCategorie}
+            />
+            <TableauConfigs configs={combinaisons} reglages={reglages} prixBase={form.prix_detail}
+              onChange={changerReglage} onReglages={remplacerReglages} />
+          </>
         )}
       </Etape>
 
@@ -617,6 +629,20 @@ export default function FormulaireProduit({ produit, produits = [], onAnnuler, o
           <input id="prix_detail" className="input" type="number" inputMode="numeric" value={form.prix_detail}
             onChange={(e) => setForm({ ...form, prix_detail: e.target.value })}
             placeholder="2500" />
+        </div>
+        {prixPropres && (
+          <p className="fp-aide">
+            Les configurations sans prix prennent ce prix. Le prix affiché aux clients est le plus bas : <b>{formatKMF(resultatPrix.prixDetail)} KMF</b>.
+          </p>
+        )}
+        <div className="field">
+          <label className="label" htmlFor="prix_barre">Prix avant réduction <span className="optional">— facultatif, affiché barré</span></label>
+          <input id="prix_barre" className="input" type="number" inputMode="numeric" value={form.prix_barre}
+            onChange={(e) => setForm({ ...form, prix_barre: e.target.value })} placeholder="3500"
+            aria-invalid={!prixBarreValide(form.prix_barre, resultatPrix.prixDetail)} />
+          {!prixBarreValide(form.prix_barre, resultatPrix.prixDetail) && (
+            <p className="err" role="alert">Le prix avant réduction doit être plus élevé que le prix de vente ({formatKMF(resultatPrix.prixDetail)} KMF).</p>
+          )}
         </div>
 
         <fieldset className="field fp-paiement">
@@ -649,13 +675,15 @@ export default function FormulaireProduit({ produit, produits = [], onAnnuler, o
 
         <div className="field">
           <label className="checkbox-row">
-            <input type="checkbox" checked={form.avecGros}
+            <input type="checkbox" checked={form.avecGros && !prixPropres} disabled={prixPropres}
               onChange={(e) => setForm({ ...form, avecGros: e.target.checked })} />
             <span>Ce produit est aussi vendu par lot</span>
           </label>
         </div>
 
-        {form.avecGros && (
+        {prixPropres && <p className="fp-aide">Pas de prix par lot : les configurations ont chacune leur prix.</p>}
+
+        {form.avecGros && !prixPropres && (
           <div className="fp-gros">
             <div className="row">
               <div className="field">

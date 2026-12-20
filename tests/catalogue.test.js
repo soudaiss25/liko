@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   lireFiltres, versAdresse, calculerFacettes, correspondALaRecherche, categoriesVisibles, produitVisible,
-  nomNeutre, affichable, valeursPublic, nombreFiltres, FILTRES_VIDES,
+  nomNeutre, affichable, valeursPublic, nombreFiltres, FILTRES_VIDES, appliquerFiltres, appliquerTri,
 } from '@/lib/catalogue'
 import {
   categorieCanonique, valeursCategorie, normaliserLibelle, nettoyerLibelle, libelleProche, typeObligatoire, marquesDe, sousCategoriesDe,
@@ -142,5 +142,35 @@ describe('sitemap', () => {
     vi.stubGlobal('fetch', fetchMock)
     await produitsPublics('id,created_at')
     expect(fetchMock.mock.calls[0][0]).toContain('categorie=neq.Adulte')
+  })
+})
+
+describe('promotions', () => {
+  const requete = () => {
+    const appels = []
+    const r = new Proxy({}, { get: (_, nom) => (...args) => { appels.push([nom, ...args]); return r } })
+    return { r, appels }
+  }
+  it('le filtre et le tri « Promotions » existent et se lisent dans l\u2019adresse', () => {
+    expect(adresse('promo=1&tri=promotions')).toMatchObject({ promo: true, tri: 'promotions' })
+    expect(adresse('')).toMatchObject({ promo: false })
+    expect(versAdresse({ ...FILTRES_VIDES, promo: true, tri: 'promotions' })).toBe('tri=promotions&promo=1')
+    expect(nombreFiltres({ ...FILTRES_VIDES, promo: true })).toBe(1)
+  })
+  it('filtre sur le prix barré du produit ou de l\u2019une de ses configurations', () => {
+    const a = requete()
+    appliquerFiltres(a.r, { ...FILTRES_VIDES, promo: true })
+    expect(a.appels).toContainEqual(['not', 'prix_barre', 'is', null])
+    const b = requete()
+    appliquerFiltres(b.r, { ...FILTRES_VIDES, promo: true }, { idsPromo: ['x1', 'x2'] })
+    expect(b.appels).toContainEqual(['or', 'prix_barre.not.is.null,id.in.(x1,x2)'])
+    const c = requete()
+    appliquerFiltres(c.r, { ...FILTRES_VIDES })
+    expect(c.appels.some(([n]) => n === 'not')).toBe(false)
+  })
+  it('le tri Promotions met les produits en promotion en premier', () => {
+    const a = requete()
+    appliquerTri(a.r, 'promotions')
+    expect(a.appels[0]).toEqual(['order', 'prix_barre', { ascending: false, nullsFirst: false }])
   })
 })
