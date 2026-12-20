@@ -28,7 +28,7 @@ import {
   lienSuivi, lienWhatsApp, memoriserSuivi, messageErreurCommande,
 } from '@/lib/commandes'
 import { WHATSAPP_SERVICE } from '@/lib/config'
-import { texteLivraisonEstimee } from '@/lib/livraison'
+import { texteLivraisonClient } from '@/lib/livraison'
 
 import { C } from '@/lib/theme'
 export default function PageSuivi() {
@@ -167,7 +167,7 @@ export default function PageSuivi() {
             </div>
           )}
           {aPayer && commande.statut !== 'echec_livraison' && (
-            <p className="sv-estimee">{texteLivraisonEstimee(commande.created_at)}</p>
+            <p className="sv-estimee">{texteLivraisonClient(commande)}</p>
           )}
         </section>
 

@@ -18,6 +18,8 @@ import ProduitImage from '@/components/ProduitImage'
 import Icone from '@/components/ui/Icone'
 import EtatVide from '@/components/ui/EtatVide'
 import BlocPaiements from '@/components/commande/BlocPaiements'
+import BlocDelai from '@/components/commande/BlocDelai'
+import { textePeriode } from '@/lib/periode'
 import { avanceEnAttente, avanceEstPaiementComplet, avanceNette, remboursementReste } from '@/lib/avance'
 import { formatKMF, normaliserTexte, libelleVariante } from '@/lib/produit'
 import { dateLocale, formatDateCourte, referenceEnvoi } from '@/lib/envois'
@@ -178,6 +180,9 @@ function CarteCommande({ commande: c, onOuvrir }) {
       <span className="cc-ligne cc-fort">
         {c.client?.nom} · {c.client?.telephone} · {labelIle(c.ile)}
       </span>
+      {c.livraison_debut && c.livraison_fin && (
+        <span className="cc-ligne">Livraison prévue {textePeriode(c.livraison_debut, c.livraison_fin, { court: true })}</span>
+      )}
       <span className="cc-ligne">
         {sit.texte}
         {sit.retard && <b className="cc-retard"> (en retard)</b>}
@@ -304,6 +309,7 @@ export function DetailCommande({ commande: c, onRetour, onTermine, onErreurRecha
       </div>
 
       <BlocPaiements commande={c} executer={agir} occupe={occupe} />
+      <BlocDelai commande={c} executer={agir} occupe={occupe} />
 
       {/* ── Relancer l'achat ── */}
       {peutRelancer && (

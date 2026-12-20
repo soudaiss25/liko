@@ -28,7 +28,7 @@ import {
   memoriserSuivi, messageErreurCommande,
 } from '@/lib/commandes'
 import { DELAI_LIVRAISON, NOM_BOUTIQUE, WHATSAPP_SERVICE } from '@/lib/config'
-import { telephoneLisible, texteLivraisonEstimee } from '@/lib/livraison'
+import { telephoneLisible } from '@/lib/livraison'
 import { avanceEstimee, toutEstPaiementComplet } from '@/lib/avance'
 import InstructionsAvance from '@/components/commande/InstructionsAvance'
 
@@ -225,7 +225,7 @@ export default function PageCommande() {
                 ? <>{confirmation.complet ? 'Paie ta commande (voir ci-dessous).' : 'Paie ton avance (voir ci-dessous).'} Nous t&apos;appelons ensuite au <b>{telephoneLisible(confirmation.telephone)}</b> pour confirmer ta commande : elle ne peut être confirmée qu&apos;une fois {confirmation.complet ? 'le paiement reçu' : 'l\u2019avance reçue'}. Garde ton téléphone près de toi.</>
                 : <>Nous t&apos;appelons au <b>{telephoneLisible(confirmation.telephone)}</b> pour confirmer ta commande. Garde ton téléphone près de toi. Rien n&apos;est acheté avant cet appel.</>}
             </p>
-            <p className="cm-aide">{texteLivraisonEstimee(confirmation.dateCommande)}</p>
+            <p className="cm-aide">Le délai de livraison te sera annoncé lors de notre appel.</p>
           </div>
 
           {Number(confirmation.montant_avance_requis) > 0 && (
