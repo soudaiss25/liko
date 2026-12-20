@@ -16,6 +16,9 @@ import ProduitImage from '@/components/ProduitImage'
 import Icone from '@/components/ui/Icone'
 import Badge from '@/components/ui/Badge'
 import BlocPaiements from '@/components/commande/BlocPaiements'
+import BlocDelai from '@/components/commande/BlocDelai'
+import ChoixDelai from '@/components/commande/ChoixDelai'
+import { periodeValide, textePeriode } from '@/lib/periode'
 import { avanceReste, avanceEnAttente, avanceEstPaiementComplet, remboursementReste } from '@/lib/avance'
 import { ChargementListe } from '@/components/ui/Squelette'
 import { formatKMF, normaliserTexte, libelleVariante } from '@/lib/produit'
@@ -153,7 +156,7 @@ export default function Commandes({ onChange }) {
                     {!c.client?.compte && <em> · sans compte</em>}
                   </span>
                   <span className="ac-ligne-bas">
-                    <span>{labelIle(c.ile)} · {formatDate(c.created_at, true)}</span>
+                    <span>{labelIle(c.ile)} · {formatDate(c.created_at, true)}{c.livraison_debut && c.livraison_fin ? ` · livraison ${textePeriode(c.livraison_debut, c.livraison_fin, { court: true })}` : ''}</span>
                     <b>{formatKMF(c.montant_total)} KMF</b>
                   </span>
                 </button>
@@ -170,6 +173,7 @@ export default function Commandes({ onChange }) {
 function DetailCommande({ commande: c, message, onRetour, agir }) {
   const [clientJoint, setClientJoint] = useState(false)
   const [noteConfirmation, setNoteConfirmation] = useState('')
+  const [delai, setDelai] = useState({ debut: '', fin: '' })
   const [annulationOuverte, setAnnulationOuverte] = useState(false)
   const [motifAnnulation, setMotifAnnulation] = useState('')
   const [retraitPour, setRetraitPour] = useState(null) // id de la ligne qu'on retire
@@ -191,9 +195,9 @@ function DetailCommande({ commande: c, message, onRetour, agir }) {
 
   const confirmer = async () => {
     const ok = await lancer('confirmer_commande',
-      { p_commande: c.id, p_client_joint: clientJoint, p_note: noteConfirmation || null },
+      { p_commande: c.id, p_client_joint: clientJoint, p_note: noteConfirmation || null, p_livraison_debut: delai.debut, p_livraison_fin: delai.fin },
       `${referenceCommande(c.numero)} confirmée. Elle apparaît maintenant dans la liste d'achat du collaborateur.`)
-    if (ok) { setClientJoint(false); setNoteConfirmation('') }
+    if (ok) { setClientJoint(false); setNoteConfirmation(''); setDelai({ debut: '', fin: '' }) }
   }
 
   const annuler = async () => {
@@ -247,6 +251,10 @@ function DetailCommande({ commande: c, message, onRetour, agir }) {
                 <input type="checkbox" checked={clientJoint} onChange={(e) => setClientJoint(e.target.checked)} />
                 <span>J&apos;ai joint le client : il confirme sa commande</span>
               </label>
+              <div className="ac-delai">
+                <h3 className="ac-delai-titre">Délai de livraison annoncé au client</h3>
+                <ChoixDelai valeur={delai} onChange={setDelai} />
+              </div>
               <input className="input" placeholder="Note (facultatif) : ex. livrer après 17 h" value={noteConfirmation}
                 onChange={(e) => setNoteConfirmation(e.target.value)} aria-label="Note de confirmation" />
               {avanceManquante && (
@@ -255,13 +263,14 @@ function DetailCommande({ commande: c, message, onRetour, agir }) {
                   Enregistre-la dans le bloc « Avance » ci-dessous.
                 </p>
               )}
-              <button onClick={confirmer} disabled={!clientJoint || occupe || avanceManquante} className="btn-primary ac-btn-large">
+              <button onClick={confirmer} disabled={!clientJoint || occupe || avanceManquante || !periodeValide(delai.debut, delai.fin)} className="btn-primary ac-btn-large">
                 {occupe ? 'Patiente…' : 'Confirmer la commande'}
               </button>
             </div>
           )}
 
           <BlocPaiements commande={c} executer={lancer} occupe={occupe} />
+          <BlocDelai commande={c} executer={lancer} occupe={occupe} />
 
           {/* ── Client ── */}
           <div className="ac-carte">
@@ -421,6 +430,8 @@ const css = `
   .ac-ligne-haut b { font-size: 16px; }
   .ac-ligne-client { font-size: 15px; }
   .ac-ligne-client em { color: ${C.inkSoft}; font-style: normal; }
+  .ac-delai { margin: 12px 0; }
+  .ac-delai-titre { font-size: 15px; font-weight: 800; margin: 0 0 8px; color: ${C.inkDeep}; }
   .ac-ligne-bas { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; color: ${C.inkSoft}; }
   .ac-ligne-bas b { color: ${C.inkDeep}; font-size: 16px; }
 

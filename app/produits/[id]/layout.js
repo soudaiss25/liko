@@ -1,6 +1,7 @@
 import { produitPublic, urlDuSite } from '@/lib/site'
-import { formatKMF } from '@/lib/produit'
+import { formatKMF, extraireFicheTelephone } from '@/lib/produit'
 import { NOM_BOUTIQUE } from '@/lib/config'
+import { detailPaiement } from '@/lib/paiement'
 
 /* Titre, description et image de partage propres à chaque fiche produit
    (la page elle-même est interactive, donc ces informations se déclarent ici, côté serveur). */
@@ -13,9 +14,7 @@ export async function generateMetadata({ params }) {
   const avance = p.mode_paiement === 'avance' && Number(p.avance_unitaire) > 0
     ? Math.round(Math.min(Number(p.avance_unitaire), Number(p.prix_detail)))
     : 0
-  const paiement = p.mode_paiement === 'integral'
-    ? 'Paiement complet à la commande, livraison payée à la réception.'
-    : avance > 0 ? `Avance : ${formatKMF(avance)} KMF par pièce, reste à la livraison.` : 'Paiement à la livraison.'
+  const paiement = detailPaiement(p)
   // Rayon Adulte : pas indexé, et le partage n'affiche que le nom de la boutique (ni titre, ni photo)
   if (p.categorie === 'Adulte') {
     return {
@@ -25,7 +24,7 @@ export async function generateMetadata({ params }) {
       twitter: { card: 'summary', title: NOM_BOUTIQUE },
     }
   }
-  const description = (p.description || `${p.nom} à ${formatKMF(p.prix_detail)} KMF, livré sur les 3 îles des Comores. ${paiement}`).slice(0, 160)
+  const description = (extraireFicheTelephone(p.description).reste || `${p.nom} à ${formatKMF(p.prix_detail)} KMF, livré sur les 3 îles des Comores. ${paiement}`).slice(0, 160)
   const image = Array.isArray(p.images) && p.images[0] ? p.images[0] : null
   return {
     title: `${p.nom} — ${NOM_BOUTIQUE}`,

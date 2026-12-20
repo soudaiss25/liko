@@ -13,6 +13,7 @@ import { ChargementListe } from '@/components/ui/Squelette'
 import { getPanier, modifierQuantite, retirerDuPanier, problemeLigne } from '@/lib/cart'
 import { libelleVariante } from '@/lib/produit'
 import { affichable } from '@/lib/catalogue'
+import { TEXTE_GLOBAL } from '@/lib/paiement'
 import { avanceEstimee, toutEstPaiementComplet } from '@/lib/avance'
 import { C } from '@/lib/theme'
 
@@ -269,7 +270,7 @@ export default function Panier() {
 
                 <div className="summary-trust">
                   <div><Icone icone={Truck} /> Livraison sur les 3 îles</div>
-                  <div><Icone icone={Banknote} /> {completSeul ? 'Paiement complet à la commande, livraison payée à la réception' : avance > 0 ? 'Avance pour certains produits, reste à la livraison' : 'Paiement à la livraison'}</div>
+                  <div><Icone icone={Banknote} /> {TEXTE_GLOBAL}</div>
                 </div>
               </div>
             </div>

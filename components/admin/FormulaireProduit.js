@@ -32,6 +32,7 @@ import { envoyerPhotoProduit, supprimerPhotosProduit } from '@/lib/photos'
 import { useAuMontage } from '@/lib/hooks'
 import {
   CATEGORIES, ORIGINES, sousCategoriesDe, PUBLICS, categorieAvecPublic,
+  nettoyerDescription, estTelephone, composerDescription, extraireFicheTelephone, ETATS, SIM_OPTIONS, normaliserLibelle,
   marquesDe, typeObligatoire, nettoyerLibelle, libelleProche, categorieCanonique, CATEGORIE_ADULTE, formatKMF, prixPieceEnLot,
   modeTailles, combinaisonsVariantes, planVariantes, variantesAnciennes,
   ordonnerValeurs, taillesProposees, COULEURS_COURANTES,
@@ -45,7 +46,7 @@ const ENVOIS_SIMULTANES = 3   // photos envoyées en même temps (assez vite, sa
 function versFormulaire(p) {
   if (!p) {
     return {
-      nom: '', description: '', categorie: CATEGORIES[0], sous_categorie: '', marque: '', public_cible: '', origine: ORIGINES[0],
+      nom: '', description: '', etat: '', sim: '', categorie: CATEGORIES[0], sous_categorie: '', marque: '', public_cible: '', origine: ORIGINES[0],
       prix_detail: '', avecGros: false, prix_piece_lot: '', qte_min_gros: '',
       prix_achat: '', actif: true, images: [], videos: [],
       mode_paiement: 'livraison', avance_unitaire: '',
@@ -53,7 +54,7 @@ function versFormulaire(p) {
   }
   return {
     nom: p.nom || '',
-    description: p.description || '',
+    ...(() => { const f = extraireFicheTelephone(p.description); return { description: f.reste, etat: f.etat, sim: f.sim } })(),
     categorie: categorieCanonique(p.categorie) || CATEGORIES[0], // l'ancien nom « Maison » devient « Maison et cuisine »
     sous_categorie: p.sous_categorie || '',
     marque: p.marque || '',
@@ -100,7 +101,7 @@ function Etape({ numero, titre, aide, droite, children }) {
   )
 }
 
-export default function FormulaireProduit({ produit, produits = [], onAnnuler, onEnregistre }) {
+export default function FormulaireProduit({ produit, produits = [], onAnnuler, onEnregistre, onOuvrirExistant }) {
   const supabase = createClient()
 
   const [form, setForm] = useState(() => versFormulaire(produit))
@@ -273,6 +274,8 @@ export default function FormulaireProduit({ produit, produits = [], onAnnuler, o
   const enregistrer = async () => {
     if (!form.nom.trim()) { setErreur('Le nom du produit est requis.'); return }
     if (typeObligatoire(form.categorie) && !nettoyerLibelle(form.sous_categorie)) { setErreur('Choisis le type de produit pour qu\u2019il apparaisse dans les bons filtres.'); return }
+    if (telephone && (!form.etat || !form.sim)) { setErreur('Pour un téléphone ou une tablette, choisis l\u2019état et si la carte SIM est acceptée.'); return }
+    if (doublon && !doublonIgnore) { setErreur('Un produit du même nom existe déjà : ouvre-le, ou choisis « Créer quand même ».'); return }
     if (typeEnAttente || marqueEnAttente) { setErreur('Un nom ressemble à un autre déjà utilisé : choisis « Oui » ou « Non » sous le champ.'); return }
     if (prixUnite <= 0) { setErreur('Indique un prix à l\u2019unité valide.'); return }
     if (form.avecGros) {
@@ -299,7 +302,7 @@ export default function FormulaireProduit({ produit, produits = [], onAnnuler, o
 
     const payload = {
       nom: form.nom.trim(),
-      description: form.description.trim() || null,
+      description: composerDescription({ etat: telephone ? form.etat : '', sim: telephone ? form.sim : '', reste: nettoyerDescription(form.description) }) || null,
       categorie: form.categorie,
       sous_categorie: nettoyerLibelle(form.sous_categorie) || null,
       marque: (nettoyerLibelle(form.marque) && nettoyerLibelle(form.sous_categorie)) ? nettoyerLibelle(form.marque) : null,
@@ -350,6 +353,12 @@ export default function FormulaireProduit({ produit, produits = [], onAnnuler, o
   }
 
   const photosPleines = form.images.length + envois.length >= MAX_PHOTOS
+  const telephone = estTelephone(form.categorie, form.sous_categorie)
+  /* Anti-doublon : à la création, un produit ACTIF du même nom existe-t-il déjà ? */
+  const [doublonIgnore, setDoublonIgnore] = useState(false)
+  const doublon = !produit && form.nom.trim().length > 2
+    ? produits.find((p) => p.actif && normaliserLibelle(p.nom) === normaliserLibelle(form.nom)) : null
+
   /* Types et marques déjà utilisés dans cette catégorie (lus dans la liste des produits de l'admin) */
   const [typesRefuses, setTypesRefuses] = useState([])
   const [marquesRefusees, setMarquesRefusees] = useState([])
@@ -457,6 +466,16 @@ export default function FormulaireProduit({ produit, produits = [], onAnnuler, o
             placeholder="Robe d'été fleurie" />
         </div>
 
+        {doublon && !doublonIgnore && (
+          <div className="cl-proche" role="alert">
+            <p>Un produit « {doublon.nom} » existe déjà. Ajoute plutôt une couleur ou une taille à ce produit.</p>
+            <div className="cl-proche-actions">
+              <button type="button" className="btn-primary" onClick={() => onOuvrirExistant?.(doublon)}>Ouvrir ce produit</button>
+              <button type="button" className="btn-secondary" onClick={() => setDoublonIgnore(true)}>Créer quand même</button>
+            </div>
+          </div>
+        )}
+
         <div className="field">
           <label className="label" htmlFor="description">Description <span className="optional">— facultatif</span></label>
           <textarea id="description" className="input textarea" value={form.description}
@@ -524,6 +543,29 @@ export default function FormulaireProduit({ produit, produits = [], onAnnuler, o
                 refusees={marquesRefusees} onRefuser={(v) => setMarquesRefusees((l) => [...l, v])} />
             )}
           </div>
+        )}
+
+        {telephone && (
+          <>
+            <div className="field" role="group" aria-label="État">
+              <span className="label">État (obligatoire)</span>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                {ETATS.map((e) => (
+                  <button key={e} type="button" aria-pressed={form.etat === e} onClick={() => setForm({ ...form, etat: e })}
+                    className={`fp-public ${form.etat === e ? 'fp-public-on' : ''}`}>{e}</button>
+                ))}
+              </div>
+            </div>
+            <div className="field" role="group" aria-label="Carte SIM">
+              <span className="label">Carte SIM (obligatoire)</span>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                {SIM_OPTIONS.map((o) => (
+                  <button key={o} type="button" aria-pressed={form.sim === o} onClick={() => setForm({ ...form, sim: o })}
+                    className={`fp-public ${form.sim === o ? 'fp-public-on' : ''}`}>{o}</button>
+                ))}
+              </div>
+            </div>
+          </>
         )}
 
         {form.categorie === CATEGORIE_ADULTE && (

@@ -17,6 +17,7 @@ import BarreNavMobile from '@/components/BarreNavMobile'
 import { Package } from 'lucide-react'
 import ProduitImage from '@/components/ProduitImage'
 import { affichable } from '@/lib/catalogue'
+import { textePeriode } from '@/lib/periode'
 import Badge from '@/components/ui/Badge'
 import { avanceEnAttente } from '@/lib/avance'
 import Bouton from '@/components/ui/Bouton'
@@ -57,6 +58,7 @@ export default function PageMesCommandes() {
     const deLAppareil = reponses
       .map((r, i) => (r.data ? {
         numero: r.data.numero, statut: r.data.statut, created_at: r.data.created_at,
+        livraison_debut: r.data.livraison_debut, livraison_fin: r.data.livraison_fin,
         montant_total: r.data.montant_total, code_suivi: codes[i],
         montant_avance_requis: r.data.montant_avance_requis, montant_avance_recu: r.data.montant_avance_recu,
         montant_a_rembourser: r.data.montant_a_rembourser,
@@ -169,7 +171,7 @@ function Section({ titre, liste }) {
                   ))}
                   <span className="mc-apercu-texte">
                     {c.nb_articles} article{c.nb_articles > 1 ? 's' : ''}<br />
-                    <span>{formatDate(c.created_at)}</span>
+                    <span>{formatDate(c.created_at)}</span>{c.livraison_debut && c.livraison_fin && <><br /><span>Livraison prévue {textePeriode(c.livraison_debut, c.livraison_fin)}</span></>}
                   </span>
                 </span>
                 <span className="mc-carte-bas">

@@ -22,12 +22,13 @@ import EtatVide from '@/components/ui/EtatVide'
 import { ChargementListe } from '@/components/ui/Squelette'
 import { formatKMF, libelleVariante } from '@/lib/produit'
 import { affichable } from '@/lib/catalogue'
+import { TEXTE_GLOBAL, TEXTE_COURT } from '@/lib/paiement'
 import {
   ILES, INDICATIFS, referenceCommande, lienSuivi, lienWhatsApp,
   memoriserSuivi, messageErreurCommande,
 } from '@/lib/commandes'
 import { DELAI_LIVRAISON, NOM_BOUTIQUE, WHATSAPP_SERVICE } from '@/lib/config'
-import { telephoneLisible, texteLivraisonEstimee } from '@/lib/livraison'
+import { telephoneLisible } from '@/lib/livraison'
 import { avanceEstimee, toutEstPaiementComplet } from '@/lib/avance'
 import InstructionsAvance from '@/components/commande/InstructionsAvance'
 
@@ -224,7 +225,7 @@ export default function PageCommande() {
                 ? <>{confirmation.complet ? 'Paie ta commande (voir ci-dessous).' : 'Paie ton avance (voir ci-dessous).'} Nous t&apos;appelons ensuite au <b>{telephoneLisible(confirmation.telephone)}</b> pour confirmer ta commande : elle ne peut être confirmée qu&apos;une fois {confirmation.complet ? 'le paiement reçu' : 'l\u2019avance reçue'}. Garde ton téléphone près de toi.</>
                 : <>Nous t&apos;appelons au <b>{telephoneLisible(confirmation.telephone)}</b> pour confirmer ta commande. Garde ton téléphone près de toi. Rien n&apos;est acheté avant cet appel.</>}
             </p>
-            <p className="cm-aide">{texteLivraisonEstimee(confirmation.dateCommande)}</p>
+            <p className="cm-aide">Le délai de livraison te sera annoncé lors de notre appel.</p>
           </div>
 
           {Number(confirmation.montant_avance_requis) > 0 && (
@@ -340,7 +341,7 @@ export default function PageCommande() {
 
         <div className="cm-colonne-form">
           <h1 className="cm-titre">Finaliser ma commande</h1>
-          <p className="cm-sous-titre">Aucun paiement en ligne : tu paies en espèces à la réception.</p>
+          <p className="cm-sous-titre">Aucun paiement en ligne. {TEXTE_GLOBAL}.</p>
 
           {/* ── 1. Coordonnées ── */}
           <section className="cm-bloc" aria-labelledby="t-coord">
@@ -497,7 +498,7 @@ function BarreTunnel() {
     <header className="cm-barre">
       <a href="/panier" className="cm-retour" aria-label="Retour au panier"><Icone icone={ArrowLeft} taille={18} /> Panier</a>
       <Link href="/" aria-label={`Accueil ${NOM_BOUTIQUE}`}><img src="/logo.png" alt={NOM_BOUTIQUE} className="cm-logo" /></Link>
-      <span className="cm-barre-droite">Paiement à la réception</span>
+      <span className="cm-barre-droite">{TEXTE_COURT}</span>
     </header>
   )
 }

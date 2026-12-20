@@ -19,6 +19,7 @@ import { createClient } from '@/lib/supabase-browser'
 import { Search, User, ShoppingCart } from 'lucide-react'
 import Icone from '@/components/ui/Icone'
 import { getPanierCount } from '@/lib/cart'
+import { TEXTE_GLOBAL } from '@/lib/paiement'
 import { WHATSAPP_SERVICE, WHATSAPP_CHIFFRES, NOM_BOUTIQUE } from '@/lib/config'
 import { C } from '@/lib/theme'
 import Link from 'next/link'
@@ -71,7 +72,7 @@ export default function Header({ search, onSearchChange }) {
         <div className="hd-topbar-inner">
           <span>Livraison sur les 3 îles</span>
           <span className="hd-dot">·</span>
-          <span>Paiement à la réception</span>
+          <span>{TEXTE_GLOBAL}</span>
           {WHATSAPP_SERVICE && (
             <>
               <span className="hd-dot">·</span>
