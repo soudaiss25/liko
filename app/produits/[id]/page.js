@@ -13,6 +13,8 @@ import { Squelette } from '@/components/ui/Squelette'
 import { WifiOff, Smartphone, BadgeCheck, Lock, Play, Heart, Check, Minus, Plus, Truck, Banknote, PackageX, RotateCcw, MessageCircle } from 'lucide-react'
 import { ajouterAuPanier } from '@/lib/cart'
 import ChoixConfig from '@/components/produit/ChoixConfig'
+import PlusieursVersions from '@/components/produit/PlusieursVersions'
+import { modePlusieursVersions, estVersion } from '@/lib/versions'
 import { LigneDevises, PrixBarre, MentionDevises } from '@/components/ui/Prix'
 import {
   nettoyerChoix, completerChoix, configChoisie, optionsObligatoires, prixSelonChoix, aPrixPropres, libelleCourt, OPTIONS,
@@ -69,14 +71,14 @@ export default function FicheProduit() {
       setChargement(true)
       const { data: p } = await supabase.from('produits')
         // Colonnes listées une à une : jamais de prix d'achat côté visiteur
-        .select('id, nom, description, categorie, sous_categorie, origine, prix_detail, prix_gros, qte_min_gros, mode_paiement, avance_unitaire, actif, images, videos, public_cible, marque, prix_barre')
+        .select('id, nom, description, categorie, sous_categorie, origine, prix_detail, prix_gros, qte_min_gros, mode_paiement, avance_unitaire, actif, images, videos, public_cible, marque, prix_barre, multi_versions')
         .eq('id', id)
         .single()
       setProduit(p)
       setPhotoActive(0)
 
       const { data: v } = await supabase.from('variantes')
-        .select('id, produit_id, taille, couleur, stockage, reseau, etat_produit, prix, prix_barre, disponible')
+        .select('id, produit_id, type_version, modele, taille, couleur, stockage, reseau, etat_produit, prix, prix_barre, disponible')
         .eq('produit_id', id)
         .order('taille').order('couleur')
       setVariantes(v || [])
@@ -141,7 +143,8 @@ export default function FicheProduit() {
   // Prix selon la configuration choisie (« dès … » tant qu'il reste un choix à faire)
   const prixPropres = aPrixPropres(variantes)
   const sel = prixSelonChoix(variantes, produit, choixEff)
-  const lotPossible = !!produit?.prix_gros && !prixPropres   // pas de prix par lot quand les configurations ont chacune leur prix
+  const multi = modePlusieursVersions(produit, variantes)
+  const lotPossible = !multi && !!produit?.prix_gros && !prixPropres   // pas de prix par lot quand les configurations ont chacune leur prix
 
   // En base, prix_gros = prix TOTAL du lot
   const enGros = mode === 'lot' && lotPossible
@@ -220,7 +223,7 @@ export default function FicheProduit() {
   }
 
   return (
-    <div className="app">
+    <div className={`app ${multi ? 'app-multi' : ''}`}>
       <style>{css}</style>
       
       <Header />
@@ -352,7 +355,7 @@ export default function FicheProduit() {
             )}
 
             {/* Configuration : état, stockage, réseau, couleur, taille */}
-            {variantes.length > 0 && (
+            {!multi && variantes.length > 0 && (
               <>
                 <ChoixConfig variantes={variantes} produit={produit} choix={choixEff} manuels={choix} onChoisir={choisir}
                   manque={choixManquant} independantes={anciennes} />
@@ -361,7 +364,14 @@ export default function FicheProduit() {
               </>
             )}
 
-            {lotPossible ? (
+            {multi ? (
+              <>
+                <PlusieursVersions produit={produit} variantes={variantes.filter(estVersion)} bloque={masquePourClients} />
+                {masquePourClients && <p className="add-raison" role="status">{raisonBloquee}</p>}
+                <MentionDevises />
+                {!user && <p className="guest-note">Pas besoin de compte : tu commandes avec ton prénom et ton téléphone.</p>}
+              </>
+            ) : lotPossible ? (
               <div className="option-block">
                 <div className="option-label">Combien de pièces d&apos;un coup ?</div>
                 <div className="mode-row">
@@ -413,7 +423,7 @@ export default function FicheProduit() {
             )}
 
             {/* Total + CTA */}
-            <div className="cta-box">
+            {!multi && <div className="cta-box">
               <div className="cta-total">
                 <span>Total</span>
                 <b>{formatKMF(prixTotal)} KMF</b>
@@ -440,7 +450,7 @@ export default function FicheProduit() {
                   Pas besoin de compte : tu commandes avec ton prénom et ton téléphone.
                 </p>
               )}
-            </div>
+            </div>}
 
             {/* Réassurance */}
             {estAdulte && (
@@ -535,6 +545,7 @@ const css = `
   .choix-variante-manque { outline: 2px solid ${C.clay}; outline-offset: 8px; }
   .add-btn:disabled { background: ${C.line}; color: ${C.inkSoft}; cursor: not-allowed; }
   .add-btn:disabled:hover { background: ${C.line}; }
+  .app-multi { padding-bottom: 260px; }
   .add-raison { font-size: 14px; color: ${C.clay}; font-weight: 600; margin: 12px 0 0; line-height: 1.4; }
   .bandeau-masque { background: #fbf0d9; border: 1px solid #e6c987; color: #4d3305; border-radius: 8px; padding: 12px 16px; margin: 0 0 16px; font-size: 15px; font-weight: 700; }
 
@@ -611,5 +622,6 @@ const css = `
   @media (min-width: 1000px) {
     .product-layout { grid-template-columns: 5fr 6fr; }
     .app { padding-bottom: 0; }
+    .app-multi { padding-bottom: 170px; }
   }
 `

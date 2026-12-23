@@ -56,7 +56,7 @@ export default function Panier() {
       .select('id, nom, categorie, images, prix_detail, prix_barre, prix_gros, qte_min_gros, mode_paiement, avance_unitaire, actif')
       .in('id', ids)
     const resVariantes = await supabase.from('variantes')
-      .select('id, produit_id, taille, couleur, stockage, reseau, etat_produit, prix, prix_barre, disponible')
+      .select('id, produit_id, type_version, modele, taille, couleur, stockage, reseau, etat_produit, prix, prix_barre, disponible')
       .in('produit_id', ids)
     if (error || resVariantes.error) setErreur(true)
     setVariantes(resVariantes.data || [])
