@@ -17,7 +17,7 @@ import Icone from '@/components/ui/Icone'
 import { normaliserLibelle, nettoyerLibelle, libelleProche } from '@/lib/produit'
 import { C } from '@/lib/theme'
 
-export default function ChampLibre({ id, nom, label, valeur, onChange, connus, suggestions, refusees, onRefuser, placeholder }) {
+export default function ChampLibre({ id, nom, label, valeur, onChange, connus, suggestions, refusees, onRefuser, placeholder, onChoisir }) {
   const [ouvert, setOuvert] = useState(false)
 
   const dejaConnus = new Set(connus.map((c) => c.valeur))
@@ -31,7 +31,7 @@ export default function ChampLibre({ id, nom, label, valeur, onChange, connus, s
   const proche = libelleProche(valeur, propositions.map((p) => p.valeur))
   const doitConfirmer = !!proche && !refusees.includes(nettoyerLibelle(valeur))
 
-  const choisir = (v) => { onChange(v); setOuvert(false) }
+  const choisir = (v) => { onChange(v); setOuvert(false); onChoisir?.(v) }
 
   return (
     <div className="field">

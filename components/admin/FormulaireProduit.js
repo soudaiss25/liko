@@ -28,6 +28,7 @@ import TableauConfigs from '@/components/admin/TableauConfigs'
 import { InterrupteurVersions, EtapesVersions, VersionsGardees } from '@/components/admin/VersionsMultiples'
 import { estVersion, choixSelonMode } from '@/lib/versions'
 import ChampLibre from '@/components/admin/ChampLibre'
+import ChampType, { optionsType } from '@/components/admin/ChampType'
 import SectionVideos from '@/components/admin/SectionVideos'
 import { supprimerVideosStockage } from '@/lib/videos'
 import { envoyerPhotoProduit, supprimerPhotosProduit } from '@/lib/photos'
@@ -445,7 +446,11 @@ export default function FormulaireProduit({ produit, produits = [], onAnnuler, o
   const marquesConnues = compter(memeRayon.filter((p) => p.sous_categorie === nettoyerLibelle(form.sous_categorie)).map((p) => p.marque))
   const sousCategories = sousCategoriesDe(form.categorie)
   const marquesProposees = [...new Set([...marquesConnues.map((m) => m.valeur), ...marquesDe(nettoyerLibelle(form.sous_categorie)), ...(form.marque && !autreMarque ? [form.marque] : [])])]
-  const typeEnAttente = !!libelleProche(form.sous_categorie, [...typesConnus.map((t) => t.valeur), ...sousCategories]) && !typesRefuses.includes(nettoyerLibelle(form.sous_categorie))
+  // Le type enregistré reste proposé tant qu'on n'a pas changé de catégorie
+  const typeEnregistre = produit && categorieCanonique(produit.categorie) === categorieCourante ? produit.sous_categorie : null
+  // Un type pris dans la liste existe déjà : pas de « Tu voulais dire … ? » à confirmer
+  const typeEnAttente = !optionsType(sousCategories, typesConnus, typeEnregistre).includes(form.sous_categorie)
+    && !!libelleProche(form.sous_categorie, [...typesConnus.map((t) => t.valeur), ...sousCategories]) && !typesRefuses.includes(nettoyerLibelle(form.sous_categorie))
   const marqueEnAttente = autreMarque && !!libelleProche(form.marque, marquesProposees) && !marquesRefusees.includes(nettoyerLibelle(form.marque))
   const occupe = envoi || nbEnCours > 0
 
@@ -586,8 +591,8 @@ export default function FormulaireProduit({ produit, produits = [], onAnnuler, o
           </div>
         )}
 
-        <ChampLibre id="sous_categorie" nom="type" label={typeObligatoire(form.categorie) ? 'Type (obligatoire)' : 'Type'}
-          placeholder="Ex : Téléphones" valeur={form.sous_categorie}
+        <ChampType key={form.categorie} label={typeObligatoire(form.categorie) ? 'Type (obligatoire)' : 'Type'}
+          valeur={form.sous_categorie} enregistre={typeEnregistre}
           onChange={(v) => setForm((f) => ({ ...f, sous_categorie: v, marque: v === f.sous_categorie ? f.marque : '' }))}
           connus={typesConnus} suggestions={sousCategories} refusees={typesRefuses} onRefuser={(v) => setTypesRefuses((l) => [...l, v])} />
 
