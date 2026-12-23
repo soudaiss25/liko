@@ -25,6 +25,8 @@ import { createClient } from '@/lib/supabase-browser'
 import Icone from '@/components/ui/Icone'
 import ChoixVariantes from '@/components/admin/ChoixVariantes'
 import TableauConfigs from '@/components/admin/TableauConfigs'
+import { InterrupteurVersions, EtapesVersions, VersionsGardees } from '@/components/admin/VersionsMultiples'
+import { estVersion, choixSelonMode } from '@/lib/versions'
 import ChampLibre from '@/components/admin/ChampLibre'
 import SectionVideos from '@/components/admin/SectionVideos'
 import { supprimerVideosStockage } from '@/lib/videos'
@@ -54,11 +56,12 @@ function versFormulaire(p) {
       nom: '', description: '', etat: '', sim: '', categorie: CATEGORIES[0], sous_categorie: '', marque: '', public_cible: '', origine: ORIGINES[0],
       prix_detail: '', prix_barre: '', avecGros: false, prix_piece_lot: '', qte_min_gros: '',
       prix_achat: '', actif: true, images: [], videos: [],
-      mode_paiement: 'livraison', avance_unitaire: '',
+      mode_paiement: 'livraison', avance_unitaire: '', multi_versions: false,
     }
   }
   return {
     nom: p.nom || '',
+    multi_versions: !!p.multi_versions,
     ...(() => { const f = extraireFicheTelephone(p.description); return { description: f.reste, etat: f.etat, sim: f.sim } })(),
     categorie: categorieCanonique(p.categorie) || CATEGORIES[0], // l'ancien nom « Maison » devient « Maison et cuisine »
     sous_categorie: p.sous_categorie || '',
@@ -129,6 +132,7 @@ export default function FormulaireProduit({ produit, produits = [], onAnnuler, o
   /* Tailles et couleurs choisies (pastilles) */
   const [choix, setChoix] = useState({})   // { etat_produit, stockage, reseau, couleur, taille } : listes de valeurs choisies
   const [reglages, setReglages] = useState({})   // { [cleConfig]: { prix, prix_barre, disponible } }
+  const [existantes, setExistantes] = useState([])   // variantes déjà enregistrées
   const [techChoisies, setTechActives] = useState([])   // options ajoutées à la main (« + Ajouter une option »)
   const [initiales, setInitiales] = useState({})   // choix à l'ouverture (modification)
   const [variantesModifiees, setVariantesModifiees] = useState(false)
@@ -142,15 +146,20 @@ export default function FormulaireProduit({ produit, produits = [], onAnnuler, o
     setChargementVariantes(true)
     setErreurVariantes(false)
     const { data, error } = await supabase.from('variantes')
-      .select('taille, couleur, stockage, reseau, etat_produit, prix, prix_barre, disponible').eq('produit_id', produit.id)
+      .select('type_version, modele, taille, couleur, stockage, reseau, etat_produit, prix, prix_barre, disponible').eq('produit_id', produit.id)
     if (error) {
       setErreurVariantes(true)
     } else {
       const toutes = data || []
       // La base ne garantit pas l'ordre des lignes : on remet les pastilles dans l'ordre des listes
+      setExistantes(toutes)
+      // Avec des versions Type/Modèle, les pastilles classiques ne reprennent que ce qui est encore en vente
+      const versions = toutes.filter(estVersion)
+      const classiques = versions.length > 0 ? toutes.filter((v) => !estVersion(v) && v.disponible !== false) : toutes
       const suivant = {}
       for (const k of CLES_OPTIONS) {
-        const valeurs = valeursUniques(toutes.map((v) => v[k]))
+        const source = k === 'type_version' || k === 'modele' ? versions : classiques
+        const valeurs = valeursUniques(source.map((v) => v[k]))
         suivant[k] = k === 'taille' ? ordonnerValeurs(valeurs, taillesProposees(produit.categorie))
           : k === 'couleur' ? ordonnerValeurs(valeurs, COULEURS_COURANTES.map((x) => x.nom)) : ordonnerOption(k, valeurs)
       }
@@ -190,12 +199,15 @@ export default function FormulaireProduit({ produit, produits = [], onAnnuler, o
 
   // État / Stockage / Réseau : affichés d'office pour Tech › Téléphones, Tablettes, Ordinateurs
   const techActives = optionsTechParDefaut(form.categorie, form.sous_categorie) ? ['etat_produit', 'stockage', 'reseau'] : techChoisies
-  const choixActifs = modeTailles(form.categorie) === 'aucune' ? { ...choix, taille: [] } : choix
+  const multi = !!form.multi_versions
+  const choixActifs = choixSelonMode(modeTailles(form.categorie) === 'aucune' ? { ...choix, taille: [] } : choix, multi)
   const combinaisons = combinaisonsConfigs(choixActifs)
   const reglageDe = (c) => reglages[cleConfig(c)] || { prix: '', prix_barre: '', disponible: true }
   const configsReglees = combinaisons.map((c) => ({ ...c, ...reglageDe(c) }))
-  const prixPropres = aPrixPropres(configsReglees)
-  const resultatPrix = preparerPrix(configsReglees, form.prix_detail)
+  // Interrupteur décoché : les versions Type/Modèle sont gardées telles quelles, et comptent dans le prix le plus bas
+  const gardeesType = multi ? [] : existantes.filter(estVersion)
+  const prixPropres = aPrixPropres([...configsReglees, ...gardeesType])
+  const resultatPrix = preparerPrix([...configsReglees, ...gardeesType], form.prix_detail)
 
   /* ── Calculs du lot, refaits à chaque frappe (affichage en direct) ── */
   const prixUnite = Number(form.prix_detail) || 0
@@ -275,10 +287,19 @@ export default function FormulaireProduit({ produit, produits = [], onAnnuler, o
   /* ── Tailles et couleurs : on aligne la base sur les pastilles ── */
   const synchroniserVariantes = async (id) => {
     const { data: actuelles, error } = await supabase.from('variantes')
-      .select('id, taille, couleur, stockage, reseau, etat_produit, prix, prix_barre, disponible').eq('produit_id', id)
+      .select('id, type_version, modele, taille, couleur, stockage, reseau, etat_produit, prix, prix_barre, disponible').eq('produit_id', id)
     if (error) throw error
 
-    const { aAjouter, aRetirer } = planConfigs(actuelles || [], combinaisons, initiales)
+    // Interrupteur décoché : on ne retire jamais une version Type/Modèle
+    const concernees = multi ? actuelles || [] : (actuelles || []).filter((a) => !estVersion(a))
+    const { aAjouter, aRetirer } = planConfigs(concernees, combinaisons, initiales)
+    // Une version gardée sans prix propre reçoit le prix de base si le prix du produit devient le plus bas des autres
+    if (!multi && prixPropres) {
+      for (const a of (actuelles || []).filter((x) => estVersion(x) && x.prix == null)) {
+        const { error: e } = await supabase.from('variantes').update({ prix: Number(form.prix_detail) }).eq('id', a.id)
+        if (e) throw e
+      }
+    }
     const prixFinal = new Map(combinaisons.map((c, i) => [cleConfig(c), resultatPrix.prix[i]]))
     const reglage = (c) => ({
       prix: prixFinal.get(cleConfig(c)) ?? null,
@@ -288,11 +309,11 @@ export default function FormulaireProduit({ produit, produits = [], onAnnuler, o
 
     if (aAjouter.length > 0) {
       const { error: e } = await supabase.from('variantes').insert(
-        aAjouter.map((v) => ({ produit_id: id, taille: v.taille, couleur: v.couleur, stockage: v.stockage, reseau: v.reseau, etat_produit: v.etat_produit, ...reglage(v) })))
+        aAjouter.map((v) => ({ produit_id: id, type_version: v.type_version, modele: v.modele, taille: v.taille, couleur: v.couleur, stockage: v.stockage, reseau: v.reseau, etat_produit: v.etat_produit, ...reglage(v) })))
       if (e) throw e
     }
     // Configurations déjà là : on met à jour le prix, le prix barré et la disponibilité s'ils ont changé
-    const gardees = (actuelles || []).filter((a) => combinaisons.some((c) => cleConfig(c) === cleConfig(a)))
+    const gardees = concernees.filter((a) => combinaisons.some((c) => cleConfig(c) === cleConfig(a)))
     for (const a of gardees) {
       const voulue = reglage(combinaisons.find((c) => cleConfig(c) === cleConfig(a)))
       if ((a.prix ?? null) === voulue.prix && (a.prix_barre ?? null) === voulue.prix_barre && a.disponible === voulue.disponible) continue
@@ -315,7 +336,10 @@ export default function FormulaireProduit({ produit, produits = [], onAnnuler, o
   const enregistrer = async () => {
     if (!form.nom.trim()) { setErreur('Le nom du produit est requis.'); return }
     if (typeObligatoire(form.categorie) && !nettoyerLibelle(form.sous_categorie)) { setErreur('Choisis le type de produit pour qu\u2019il apparaisse dans les bons filtres.'); return }
-    if (telephone && ((choixActifs.etat_produit || []).length === 0 || (choixActifs.reseau || []).length === 0)) { setErreur('Pour un téléphone ou une tablette, choisis au moins un état et un réseau (avec ou sans carte SIM).'); return }
+    if (multi && combinaisons.length === 0) { setErreur('Mode plusieurs versions : ajoute au moins un type ou un modèle, ou décoche l\u2019interrupteur.'); return }
+    if (multi && form.avecGros) { setErreur('Le prix par lot n\u2019est pas possible en mode plusieurs versions. Décoche « vendu par lot ».'); return }
+    if (gardeesType.length > 0 && combinaisons.length > 0) { setErreur('Ce produit garde des versions Type/Modèle : retire les pastilles d\u2019options, ou coche de nouveau l\u2019interrupteur.'); return }
+    if (!multi && gardeesType.length === 0 && telephone && ((choixActifs.etat_produit || []).length === 0 || (choixActifs.reseau || []).length === 0)) { setErreur('Pour un téléphone ou une tablette, choisis au moins un état et un réseau (avec ou sans carte SIM).'); return }
     if (doublon && !doublonIgnore) { setErreur('Un produit du même nom existe déjà : ouvre-le, ou choisis « Créer quand même ».'); return }
     if (typeEnAttente || marqueEnAttente) { setErreur('Un nom ressemble à un autre déjà utilisé : choisis « Oui » ou « Non » sous le champ.'); return }
     if (prixUnite <= 0) { setErreur('Indique un prix à l\u2019unité valide.'); return }
@@ -350,6 +374,7 @@ export default function FormulaireProduit({ produit, produits = [], onAnnuler, o
       description: nettoyerDescription(form.description) || null,   // l'état et la carte SIM vivent maintenant dans les configurations
       categorie: form.categorie,
       sous_categorie: nettoyerLibelle(form.sous_categorie) || null,
+      multi_versions: multi,
       marque: (nettoyerLibelle(form.marque) && nettoyerLibelle(form.sous_categorie)) ? nettoyerLibelle(form.marque) : null,
       public_cible: categorieAvecPublic(form.categorie) ? (form.public_cible || null) : null,
       origine: form.origine,
@@ -601,6 +626,8 @@ export default function FormulaireProduit({ produit, produits = [], onAnnuler, o
       {/* ═══ 3. Tailles et couleurs ═══ visible dès la création */}
       <Etape numero={3} titre="Options et configurations"
         aide="Facultatif. Taille, couleur, et pour les téléphones : état, stockage, réseau. Chaque combinaison peut avoir son prix.">
+        <InterrupteurVersions actif={multi} nbGardees={existantes.filter(estVersion).length}
+          onChange={(v) => { setForm((f) => ({ ...f, multi_versions: v })); setVariantesModifiees(true) }} />
         {chargementVariantes ? (
           <p className="fp-aide" role="status">Chargement des options…</p>
         ) : erreurVariantes ? (
@@ -608,6 +635,9 @@ export default function FormulaireProduit({ produit, produits = [], onAnnuler, o
             <p className="err" role="alert">Les options ne se sont pas chargées.</p>
             <button type="button" onClick={chargerVariantes} className="btn-secondary"><Icone icone={RotateCw} taille={18} /> Réessayer</button>
           </div>
+        ) : multi ? (
+          <EtapesVersions choix={choix} onChoix={choisirOption} configs={combinaisons} reglages={reglages} prixBase={form.prix_detail}
+            onChange={changerReglage} nbRetirees={existantes.filter((v) => !estVersion(v) && v.disponible !== false).length} />
         ) : (
           <>
             <ChoixVariantes
@@ -618,6 +648,7 @@ export default function FormulaireProduit({ produit, produits = [], onAnnuler, o
             />
             <TableauConfigs configs={combinaisons} reglages={reglages} prixBase={form.prix_detail}
               onChange={changerReglage} onReglages={remplacerReglages} />
+            <VersionsGardees versions={gardeesType} prixBase={form.prix_detail} />
           </>
         )}
       </Etape>

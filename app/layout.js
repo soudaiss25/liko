@@ -4,6 +4,7 @@ import { urlDuSite } from "@/lib/site";
 import { NOM_BOUTIQUE } from "@/lib/config"
 import { TEXTE_GLOBAL } from "@/lib/paiement"
 import { C } from "@/lib/theme"
+import SynchroPanier from "@/components/SynchroPanier";
 
 // Chargée UNE seule fois pour tout le site (pas de clignotement du texte)
 const jakarta = Plus_Jakarta_Sans({
@@ -30,6 +31,7 @@ export default function RootLayout({ children }) {
           Site en phase de test
         </div>
         {children}
+        <SynchroPanier />
       </body>
     </html>
   );

@@ -33,6 +33,7 @@ import { DELAI_LIVRAISON, NOM_BOUTIQUE, WHATSAPP_SERVICE } from '@/lib/config'
 import { telephoneLisible } from '@/lib/livraison'
 import { avanceEstimee, toutEstPaiementComplet } from '@/lib/avance'
 import InstructionsAvance from '@/components/commande/InstructionsAvance'
+import CreerCompte from '@/components/commande/CreerCompte'
 
 import { C } from '@/lib/theme'
 import Link from 'next/link'
@@ -62,6 +63,7 @@ export default function PageCommande() {
   const [variantes, setVariantes] = useState([])  // variantes (taille / couleur) des produits du panier
   const [frais, setFrais] = useState({})         // { Moheli: 1500, … }
   const [compte, setCompte] = useState(null)     // profil si connecté
+  const [connecte, setConnecte] = useState(false) // déjà connecté en arrivant : pas de proposition de compte
 
   const [form, setForm] = useState({
     prenom: '', nom: '', indicatif: '+269', numero: '', email: '', ile: '', adresse: '',
@@ -86,7 +88,7 @@ export default function PageCommande() {
           ? supabase.from('produits').select('id, nom, categorie, images, prix_detail, prix_barre, prix_gros, qte_min_gros, mode_paiement, avance_unitaire, actif').in('id', ids)
           : Promise.resolve({ data: [] }),
         ids.length
-          ? supabase.from('variantes').select('id, produit_id, taille, couleur, stockage, reseau, etat_produit, prix, prix_barre, disponible').in('produit_id', ids)
+          ? supabase.from('variantes').select('id, produit_id, type_version, modele, taille, couleur, stockage, reseau, etat_produit, prix, prix_barre, disponible').in('produit_id', ids)
           : Promise.resolve({ data: [] }),
         supabase.rpc('frais_livraison_iles'),
         supabase.auth.getUser(),
@@ -97,6 +99,7 @@ export default function PageCommande() {
       setFrais(resFrais.data || {})
 
       const user = resUser.data?.user
+      setConnecte(!!user)
       if (user) {
         const { data } = await supabase.from('users').select('prenom, nom, telephone').eq('id', user.id).single()
         if (data) {
@@ -108,6 +111,9 @@ export default function PageCommande() {
       setChargement(false)
     }
     charger()
+    // Panier retrouvé sur le compte pendant qu'on est sur la page : on recharge
+    window.addEventListener('panier-synchronise', charger)
+    return () => window.removeEventListener('panier-synchronise', charger)
   }, [])
 
   const changer = (cle, valeur) => {
@@ -190,7 +196,7 @@ export default function PageCommande() {
 
     viderPanier()
     memoriserSuivi(data.code_suivi)
-    setConfirmation({ ...data, telephone: telephoneComplet(form.indicatif, form.numero), prenom: form.prenom.trim(), dateCommande: new Date().toISOString(), complet: completSeul })
+    setConfirmation({ ...data, telephone: telephoneComplet(form.indicatif, form.numero), prenom: form.prenom.trim(), dateCommande: new Date().toISOString(), complet: completSeul, invite: !connecte, nom: form.nom.trim(), email: form.email.trim(), adresse: form.adresse.trim() })
     window.scrollTo({ top: 0 })
   }
 
@@ -249,10 +255,15 @@ export default function PageCommande() {
               <button onClick={copierLien} className="cm-btn-secondaire">{copie ? <><Icone icone={Check} taille={18} /> Lien copié</> : 'Copier le lien'}</button>
               <a className="cm-btn-secondaire" target="_blank" rel="noopener noreferrer"
                 href={lienWhatsApp(confirmation.telephone, `Mon suivi de commande ${referenceCommande(confirmation.numero)} : ${lien}`)}>
-                M&apos;envoyer le lien sur WhatsApp
+                M&apos;envoyer sur WhatsApp
               </a>
             </div>
           </div>
+
+          {confirmation.invite && (
+            <CreerCompte telephone={confirmation.telephone} prenom={confirmation.prenom} nom={confirmation.nom}
+              email={confirmation.email} adresse={confirmation.adresse} codeSuivi={confirmation.code_suivi} />
+          )}
 
           <div className="cm-merci-boutons">
             <a href={`/suivi/${confirmation.code_suivi}`} className="cm-btn-principal">Suivre ma commande</a>

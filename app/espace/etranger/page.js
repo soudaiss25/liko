@@ -217,6 +217,11 @@ function etatInitial(envoi) {
       // Ligne venant d'une commande : produit et quantité imposés par la commande
       commande_item_id: i.commande_item_id || null,
       commande_numero: i.commande_numero || null,
+      type_version: i.type_version || null,
+      modele: i.modele || null,
+      stockage: i.stockage || null,
+      reseau: i.reseau || null,
+      etat_produit: i.etat_produit || null,
       taille: i.taille || null,
       couleur: i.couleur || null,
     })),
@@ -230,6 +235,11 @@ const ligneDepuisCommande = (l) => ({
   prix_achat_unitaire: l.prix_achat == null ? '' : String(l.prix_achat),
   commande_item_id: l.id,
   commande_numero: l.commande_numero,
+  type_version: l.type_version || null,
+  modele: l.modele || null,
+  stockage: l.stockage || null,
+  reseau: l.reseau || null,
+  etat_produit: l.etat_produit || null,
   taille: l.taille || null,
   couleur: l.couleur || null,
 })
