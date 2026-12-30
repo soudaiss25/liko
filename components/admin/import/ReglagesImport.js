@@ -4,7 +4,7 @@
    Étape 1 : le fichier et les réglages (retenus pour la prochaine fois).
 */
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Upload } from 'lucide-react'
 import Icone from '@/components/ui/Icone'
 import ChampType from '@/components/admin/ChampType'
@@ -13,7 +13,9 @@ import {
   taillesProposees, modeTailles, nettoyerLibelle, formatKMF, ordonnerValeurs,
 } from '@/lib/produit'
 import { prixAchatKMF, prixDeVente } from '@/components/admin/import/regles'
-import { estPdf, estImage, TAILLE_FICHIERS_MAX, PAGES_MAX } from '@/lib/import/navigateur'
+import { estPdf, estImage, compterPages, TAILLE_FICHIERS_MAX, PAGES_MAX } from '@/lib/import/navigateur'
+import { erreurPlage } from '@/lib/import/plage'
+import BlocPages from './BlocPages'
 
 export const REGLAGES_DEFAUT = {
   categorie: CATEGORIES[0], type: '', publicCible: '', origine: 'Chine', tailles: ['S', 'M', 'L', 'XL'],
@@ -31,10 +33,14 @@ export default function ReglagesImport({ reglages, onReglages, produits, taux, o
   const [erreur, setErreur] = useState('')
   const [survol, setSurvol] = useState(false)
   const [refusees, setRefusees] = useState([]) // types créés malgré la ressemblance avec un autre
+  const [nbPages, setNbPages] = useState(0)    // 0 = pas encore compté
+  const [plage, setPlage] = useState({ debut: '1', fin: '' })
+  const [erreurPages, setErreurPages] = useState(null)
+  const dernierChoix = useRef(0)               // un fichier choisi ensuite annule le comptage en cours
   const r = reglages
   const changer = (patch) => onReglages({ ...r, ...patch })
 
-  const choisir = (liste) => {
+  const choisir = async (liste) => {
     const tous = Array.from(liste || [])
     const pdf = tous.find(estPdf)
     const retenus = pdf ? [pdf] : tous.filter(estImage).sort((a, b) => a.name.localeCompare(b.name, 'fr', { numeric: true }))
@@ -42,7 +48,23 @@ export default function ReglagesImport({ reglages, onReglages, produits, taux, o
     if (retenus.reduce((s, f) => s + f.size, 0) > TAILLE_FICHIERS_MAX) { setErreur(`Fichier trop lourd : ${TAILLE_FICHIERS_MAX / 1024 / 1024} Mo maximum.`); return }
     if (retenus.length > PAGES_MAX) { setErreur(`${PAGES_MAX} pages maximum.`); return }
     setErreur('')
+    setErreurPages(null)
     setFichiers(retenus)
+    setNbPages(0)
+
+    const numero = ++dernierChoix.current
+    let n = 0
+    let probleme = ''
+    try {
+      n = await compterPages(retenus)
+      if (n > PAGES_MAX) probleme = `${PAGES_MAX} pages maximum.`
+    } catch {
+      probleme = 'Ce fichier ne peut pas être ouvert. Vérifie que c’est un PDF ou une photo lisible.'
+    }
+    if (numero !== dernierChoix.current) return
+    if (probleme) { setErreur(probleme); setFichiers([]); return }
+    setNbPages(n)
+    setPlage({ debut: '1', fin: String(n) })
   }
 
   const memeRayon = produits.filter((p) => categorieCanonique(p.categorie) === categorieCanonique(r.categorie))
@@ -60,7 +82,11 @@ export default function ReglagesImport({ reglages, onReglages, produits, taux, o
     if (!(Number(r.multiplicateur) > 0) || !(Number(r.arrondi) > 0)) { setErreur('Vérifie la règle de prix.'); return }
     if (r.modePaiement === 'avance' && !(Number(r.avance) > 0)) { setErreur('Indique l’avance demandée par pièce.'); return }
     setErreur('')
-    onLancer(fichiers)
+    if (!nbPages) { setErreur('Attends la fin de la lecture du nombre de pages.'); return }
+    const invalide = erreurPlage(plage.debut, plage.fin, nbPages)
+    setErreurPages(invalide)
+    if (invalide) { document.getElementById(`im-${invalide.champ}`)?.focus(); return }
+    onLancer(fichiers, { nbPages, debut: Number(plage.debut), fin: Number(plage.fin) })
   }
 
   return (
@@ -165,6 +191,12 @@ export default function ReglagesImport({ reglages, onReglages, produits, taux, o
       </div>
 
       {erreur && <p className="err" role="alert">{erreur}</p>}
+
+      {fichiers.length > 0 && !nbPages && <p className="im-note" role="status">Lecture du nombre de pages…</p>}
+      {nbPages > 1 && (
+        <BlocPages nbPages={nbPages} debut={plage.debut} fin={plage.fin} erreur={erreurPages}
+          onChange={(p) => { setPlage(p); setErreurPages(null) }} />
+      )}
       <button type="button" className="btn-primary im-large" onClick={lancer} disabled={occupe}>Lire le catalogue</button>
     </div>
   )
