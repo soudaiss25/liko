@@ -56,7 +56,7 @@ function versFormulaire(p) {
     return {
       nom: '', description: '', etat: '', sim: '', categorie: CATEGORIES[0], sous_categorie: '', marque: '', public_cible: '', origine: ORIGINES[0],
       prix_detail: '', prix_barre: '', avecGros: false, prix_piece_lot: '', qte_min_gros: '',
-      prix_achat: '', actif: true, images: [], videos: [],
+      prix_achat: '', reference_fournisseur: '', actif: true, images: [], videos: [],
       mode_paiement: 'livraison', avance_unitaire: '', multi_versions: false,
     }
   }
@@ -76,6 +76,7 @@ function versFormulaire(p) {
     prix_piece_lot: prixPieceEnLot(p) ?? '',
     qte_min_gros: p.qte_min_gros ?? '',
     prix_achat: p.prix_achat ?? '',
+    reference_fournisseur: p.reference_fournisseur || '',
     actif: p.actif,
     images: p.images || [],
     videos: p.videos || [],
@@ -384,6 +385,7 @@ export default function FormulaireProduit({ produit, produits = [], onAnnuler, o
       prix_gros: form.avecGros ? totalLot : null,       // TOTAL du lot en base
       qte_min_gros: form.avecGros ? nbLot : null,
       prix_achat: form.prix_achat ? Number(form.prix_achat) : null,
+      reference_fournisseur: form.reference_fournisseur.trim() || null,
       actif: form.actif,
       images: form.images,
       videos: form.videos,
@@ -757,6 +759,12 @@ export default function FormulaireProduit({ produit, produits = [], onAnnuler, o
           <input id="prix_achat" className="input" type="number" inputMode="numeric" value={form.prix_achat}
             onChange={(e) => setForm({ ...form, prix_achat: e.target.value })}
             placeholder="1200" />
+        </div>
+        <div className="field">
+          <label className="label" htmlFor="reference_fournisseur">Référence fournisseur <span className="optional">— facultatif, usage interne</span></label>
+          <input id="reference_fournisseur" className="input" value={form.reference_fournisseur} maxLength={60}
+            onChange={(e) => setForm({ ...form, reference_fournisseur: e.target.value })}
+            placeholder="Y112" />
         </div>
       </Etape>
 

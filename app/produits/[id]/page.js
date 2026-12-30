@@ -12,6 +12,7 @@ import EtatVide from '@/components/ui/EtatVide'
 import { Squelette } from '@/components/ui/Squelette'
 import { WifiOff, Smartphone, BadgeCheck, Lock, Play, Heart, Check, Minus, Plus, Truck, Banknote, PackageX, RotateCcw, MessageCircle } from 'lucide-react'
 import { ajouterAuPanier } from '@/lib/cart'
+import { photoDeCouleur } from '@/lib/photosCouleur'
 import ChoixConfig from '@/components/produit/ChoixConfig'
 import PlusieursVersions from '@/components/produit/PlusieursVersions'
 import { modePlusieursVersions, estVersion } from '@/lib/versions'
@@ -111,6 +112,11 @@ export default function FicheProduit() {
   const choisir = (cle, valeur) => {
     const demande = { ...choix, [cle]: choix[cle] === valeur ? undefined : valeur }   // un second clic annule le choix
     setConfirmation('')
+    // La photo de la couleur choisie passe en grand
+    if (cle === 'couleur' && demande.couleur) {
+      const i = photoDeCouleur(produit.images || [], demande.couleur)
+      if (i >= 0) setPhotoActive(i)
+    }
     if (anciennes) { setChoix(demande); return }
     const { choix: propre, retires } = nettoyerChoix(variantes, demande, cle)
     setChoix(propre)

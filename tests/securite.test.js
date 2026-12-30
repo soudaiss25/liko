@@ -18,6 +18,8 @@ const AUTORISES_PRIX_ACHAT = [
   'components/espace/',
   'lib/ventes.js',
   'lib/achats.js',
+  // La consigne envoyée à l'IA (prix lu sur un catalogue fournisseur) : serveur uniquement, voir le test ci-dessous
+  'lib/ia/lireCatalogue.js',
 ]
 
 function fichiersSource(dossier) {
@@ -55,5 +57,10 @@ describe('Sécurité : le prix d’achat reste privé', () => {
       .filter((f) => lire(f).includes('prix_achat'))
       .map((f) => `${f} : contient "prix_achat" alors que ce fichier est accessible aux visiteurs ou aux Comores`)
     expect(fautifs, fautifs.join('\n')).toEqual([])
+  })
+
+  it('le fichier de l’IA n’est importé que par une route serveur', () => {
+    const importeurs = FICHIERS.filter((f) => /from\s+['"][^'"]*ia\/lireCatalogue['"]/.test(lire(f)))
+    expect(importeurs).toEqual(['app/api/import-catalogue/route.js'])
   })
 })
