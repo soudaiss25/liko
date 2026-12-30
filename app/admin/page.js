@@ -31,6 +31,7 @@ import Collaborateurs from '@/components/admin/Collaborateurs'
 import Avis from '@/components/admin/Avis'
 import Reglages from '@/components/admin/Reglages'
 import Commandes from '@/components/admin/Commandes'
+import ImportCatalogue from '@/components/admin/import/ImportCatalogue'
 
 import { C } from '@/lib/theme'
 import { useAuMontage } from '@/lib/hooks'
@@ -54,7 +55,7 @@ export default function Admin() {
   const [succes, setSucces] = useState('') // message après un enregistrement de produit
 
   /* ── Navigation ── */
-  const [vue, setVue] = useState('dashboard') // 'dashboard' | 'commandes' | 'produits' | 'form' | 'collaborateurs'
+  const [vue, setVue] = useState('dashboard') // 'dashboard' | 'commandes' | 'produits' | 'form' | 'collaborateurs' | 'import'
   const [produitEdite, setProduitEdite] = useState(null) // null = nouveau produit
   const [filtres, setFiltres] = useState(FILTRES_VIDES)
 
@@ -103,6 +104,15 @@ export default function Admin() {
   const voirProduits = (filtresPartiels) => {
     setFiltres({ ...FILTRES_VIDES, ...filtresPartiels })
     setVue('produits')
+  }
+
+  /* Publier plusieurs brouillons d'un coup (par paquets : l'adresse de la requête reste courte) */
+  const publier = async (ids) => {
+    for (let i = 0; i < ids.length; i += 100) {
+      const { error } = await supabase.from('produits').update({ actif: true }).in('id', ids.slice(i, i + 100))
+      if (error) { window.alert('La publication a échoué. Réessaie.'); break }
+    }
+    await chargerDonnees()
   }
 
   const ouvrirAjout = () => { setProduitEdite(null); setVue('form') }
@@ -168,7 +178,7 @@ export default function Admin() {
   }
 
   /* ═══════════ Espace admin ═══════════ */
-  const ongletActif = vue === 'form' ? 'produits' : vue
+  const ongletActif = vue === 'form' || vue === 'import' ? 'produits' : vue
 
   return (
     <div className="app">
@@ -258,7 +268,7 @@ export default function Admin() {
           <Collaborateurs />
         ) : vue === 'commandes' ? (
           <Commandes onChange={chargerDonnees} />
-        ) : chargementDonnees && produits.length === 0 ? (
+        ) : chargementDonnees && produits.length === 0 && vue !== 'import' ? (
           <div className="state"><ChargementListe nb={3} hauteur={96} /></div>
         ) : vue === 'dashboard' ? (
           <Dashboard
@@ -279,6 +289,15 @@ export default function Admin() {
             onModifier={ouvrirEdition}
             onToggleActif={toggleActif}
             onSupprimer={supprimer}
+            onImporter={() => setVue('import')}
+            onPublier={publier}
+          />
+        ) : vue === 'import' ? (
+          <ImportCatalogue
+            produits={produits}
+            onFermer={fermerFormulaire}
+            onCrees={chargerDonnees}
+            onVoirBrouillons={() => voirProduits({ statut: 'masques' })}
           />
         ) : (
           <FormulaireProduit

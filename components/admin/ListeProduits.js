@@ -8,7 +8,8 @@
    (ex : bouton "Voir" sur "3 produits sans photo").
 */
 
-import { Search, Pencil, Trash2, Plus, Package } from 'lucide-react'
+import { useState } from 'react'
+import { Search, Pencil, Trash2, Plus, Package, FileUp } from 'lucide-react'
 import ProduitImage from '@/components/ProduitImage'
 import Icone from '@/components/ui/Icone'
 import EtatVide from '@/components/ui/EtatVide'
@@ -37,8 +38,11 @@ const TRIS = [
 
 export default function ListeProduits({
   produits, ventesParProduit, filtres, setFiltres,
-  onAjouter, onModifier, onToggleActif, onSupprimer,
+  onAjouter, onModifier, onToggleActif, onSupprimer, onImporter, onPublier,
 }) {
+  const [coches, setCoches] = useState(() => new Set()) // brouillons à publier
+  const [publication, setPublication] = useState(false)
+
   /* Petit raccourci : changer UN filtre en gardant les autres */
   const changer = (cle, valeur) => setFiltres({ ...filtres, [cle]: valeur })
 
@@ -79,6 +83,18 @@ export default function ListeProduits({
     masques: baseStatut.filter((p) => !p.actif).length,
   }
 
+  /* Publier en lot : seulement dans la vue « Brouillons » */
+  const enBrouillons = filtres.statut === 'masques'
+  const selection = enBrouillons ? resultats.filter((p) => !p.actif && coches.has(p.id)) : []
+  const tousCoches = tries.length > 0 && tries.every((p) => coches.has(p.id))
+  const cocher = (id) => setCoches((c) => { const s = new Set(c); if (!s.delete(id)) s.add(id); return s })
+  const publier = async () => {
+    setPublication(true)
+    await onPublier(selection.map((p) => p.id))
+    setCoches(new Set())
+    setPublication(false)
+  }
+
   const filtresActifs = JSON.stringify({ ...filtres, tri: 'recents' }) !== JSON.stringify(FILTRES_VIDES)
 
   return (
@@ -90,7 +106,10 @@ export default function ListeProduits({
           <h1 id="titre-produits" className="page-title">Produits</h1>
           <p className="page-sub">{produits.length} produit{produits.length > 1 ? 's' : ''} au total</p>
         </div>
-        <button onClick={onAjouter} className="btn-primary"><Icone icone={Plus} taille={18} /> Ajouter un produit</button>
+        <div className="lf-actions">
+          <button onClick={onImporter} className="btn-secondary"><Icone icone={FileUp} taille={18} /> Importer un catalogue</button>
+          <button onClick={onAjouter} className="btn-primary"><Icone icone={Plus} taille={18} /> Ajouter un produit</button>
+        </div>
       </div>
 
       {/* ════════ FILTRES ════════ */}
@@ -114,7 +133,7 @@ export default function ListeProduits({
             {[
               { id: 'tous', label: 'Tous' },
               { id: 'en_ligne', label: 'En ligne' },
-              { id: 'masques', label: 'Masqués' },
+              { id: 'masques', label: 'Brouillons' },
             ].map((s) => (
               <button
                 key={s.id}
@@ -179,6 +198,19 @@ export default function ListeProduits({
         )}
       </div>
 
+      {enBrouillons && tries.length > 0 && (
+        <div className="lf-publier">
+          <label className="checkbox-row">
+            <input type="checkbox" checked={tousCoches}
+              onChange={() => setCoches(tousCoches ? new Set() : new Set(tries.map((p) => p.id)))} />
+            <span>Tout cocher</span>
+          </label>
+          <button type="button" className="btn-primary" disabled={selection.length === 0 || publication} onClick={publier}>
+            {publication ? 'Publication…' : `Publier${selection.length > 0 ? ` (${selection.length})` : ''}`}
+          </button>
+        </div>
+      )}
+
       {/* ════════ LISTE ════════ */}
       {produits.length === 0 ? (
         <EtatVide icone={Package} texte="Aucun produit pour l'instant." action={{ label: 'Ajouter ton premier produit', onClick: onAjouter }} />
@@ -193,6 +225,12 @@ export default function ListeProduits({
                 <div className="lp-thumb">
                   <ProduitImage produit={p} emojiSize={24} />
                 </div>
+                {enBrouillons && (
+                  <label className="lp-coche">
+                    <input type="checkbox" checked={coches.has(p.id)} onChange={() => cocher(p.id)} aria-label={`Choisir ${p.nom}`} />
+                    <span>Publier</span>
+                  </label>
+                )}
 
                 <div className="lp-main">
                   <div className="lp-nom">{p.nom}</div>
@@ -218,8 +256,8 @@ export default function ListeProduits({
                 </div>
 
                 <button onClick={() => onToggleActif(p)} className={`lp-statut ${p.actif ? 'statut-on' : 'statut-off'}`}
-                  aria-label={p.actif ? `${p.nom} est en ligne, cliquer pour masquer` : `${p.nom} est masqué, cliquer pour mettre en ligne`}>
-                  {p.actif ? 'En ligne' : 'Masqué'}
+                  aria-label={p.actif ? `${p.nom} est en ligne, cliquer pour masquer` : `${p.nom} est en brouillon, cliquer pour mettre en ligne`}>
+                  {p.actif ? 'En ligne' : 'Brouillon'}
                 </button>
 
                 <div className="lp-actions">
@@ -277,6 +315,11 @@ const css = `
     background: none; border: none; cursor: pointer; font-family: inherit;
     font-size: 15px; font-weight: 700; color: ${C.clay}; min-height: 44px; padding: 0 8px; text-decoration: underline;
   }
+
+  .lf-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .lf-publier { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; position: sticky; bottom: 0; }
+  .lp-coche { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 700; cursor: pointer; }
+  .lp-coche input { width: 22px; height: 22px; accent-color: ${C.ink}; }
 
   /* ── Liste ── */
   .liste { display: flex; flex-direction: column; gap: 12px; }

@@ -116,6 +116,9 @@ export default function AAcheter({ lignes, brouillons, onPreparer, onRecharger, 
                     <span className="aa-detail">
                       <b>{referenceCommande(l.commande_numero)} · {l.quantite} pce{l.quantite > 1 ? 's' : ''}</b>
                       {libelleVariante(l) && <span>{libelleVariante(l)}</span>}
+                      {(l.reference_couleur || l.reference_fournisseur) && (
+                        <span className="aa-ref">Réf. fournisseur : {l.reference_couleur || l.reference_fournisseur}</span>
+                      )}
                       <span>{labelIle(l.ile)} · confirmée {texteDepuis(l.confirmee_le)}</span>
                       {l.relance_le && l.relance_note && <span className="aa-note"><Icone icone={Bell} taille={16} /> {l.relance_note}</span>}
                     </span>
@@ -200,6 +203,7 @@ const css = `
   .aa-detail { display: flex; flex-direction: column; gap: 2px; }
   .aa-detail b { font-size: 14px; }
   .aa-detail span { font-size: 13px; color: ${C.inkSoft}; }
+  .aa-detail .aa-ref { color: ${C.inkDeep}; font-weight: 700; overflow-wrap: anywhere; }
   .aa-note { color: ${C.ink}; font-weight: 600; }
   .aa-aide { font-size: 13px; color: ${C.inkSoft}; margin: -6px 0 10px; }
 
