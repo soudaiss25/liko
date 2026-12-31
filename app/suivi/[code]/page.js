@@ -28,6 +28,7 @@ import {
   lienSuivi, lienWhatsApp, memoriserSuivi, messageErreurCommande,
 } from '@/lib/commandes'
 import { WHATSAPP_SERVICE } from '@/lib/config'
+import { signalerClicWhatsapp } from '@/lib/whatsappSuivi'
 import { texteLivraisonClient } from '@/lib/livraison'
 import { LigneDevises } from '@/components/ui/Prix'
 
@@ -145,6 +146,16 @@ export default function PageSuivi() {
       <main className="sv-page">
         <a href="/commandes" className="sv-retour"><Icone icone={ArrowLeft} taille={18} /> Mes commandes</a>
 
+        {avanceEnAttente(commande) && (
+          <section className="sv-doree" aria-labelledby="t-avance">
+            <h2 id="t-avance">{avanceEstPaiementComplet(commande) ? 'Paiement en attente' : 'Avance en attente'} : reste {formatKMF(avanceReste(commande))} KMF</h2>
+            <p>
+              Ta commande sera confirmée dès que {avanceEstPaiementComplet(commande) ? 'le paiement est reçu' : 'l\u2019avance est reçue'} en entier. Rien n&apos;est acheté avant.
+            </p>
+            <InstructionsAvance montant={avanceReste(commande)} reference={referenceCommande(commande.numero)} codeSuivi={code} page="suivi" />
+          </section>
+        )}
+
         {/* ── En-tête : la réponse à "où en est ma commande ?" ── */}
         <section className={`sv-hero sv-hero-${statut.ton}`}>
           <div className="sv-hero-haut">
@@ -193,16 +204,6 @@ export default function PageSuivi() {
               </p>
             )}
           </div>
-        )}
-
-        {avanceEnAttente(commande) && (
-          <section className="sv-doree" aria-labelledby="t-avance">
-            <h2 id="t-avance">{avanceEstPaiementComplet(commande) ? 'Paiement en attente' : 'Avance en attente'} : reste {formatKMF(avanceReste(commande))} KMF</h2>
-            <p>
-              Ta commande sera confirmée dès que {avanceEstPaiementComplet(commande) ? 'le paiement est reçu' : 'l\u2019avance est reçue'} en entier. Rien n&apos;est acheté avant.
-            </p>
-            <InstructionsAvance montant={avanceReste(commande)} reference={referenceCommande(commande.numero)} />
-          </section>
         )}
 
         {commande.statut === 'annulee' && (aRembourser > 0 || Number(commande.montant_rembourse) > 0) && (
@@ -278,9 +279,9 @@ export default function PageSuivi() {
             <div className="sv-actions">
               <button onClick={partager} className="sv-btn-secondaire">{copie ? <><Icone icone={Check} taille={18} /> Lien copié</> : 'Partager ce suivi'}</button>
               {WHATSAPP_SERVICE && (
-                <a className="sv-btn-secondaire" target="_blank" rel="noopener noreferrer"
+                <a className="sv-btn-secondaire" target="_blank" rel="noopener noreferrer" onClick={() => signalerClicWhatsapp(code, 'question', 'suivi')}
                   href={lienWhatsApp(WHATSAPP_SERVICE, `Bonjour, j'ai une question sur ma commande ${referenceCommande(commande.numero)}.`)}>
-                  Écrire au service client
+                  J&apos;ai une question
                 </a>
               )}
               {commande.peut_annuler && (
@@ -295,7 +296,7 @@ export default function PageSuivi() {
             {WHATSAPP_SERVICE && aPayer && (
               <p className="sv-aide">
                 Tu veux retirer un seul article ?{' '}
-                <a target="_blank" rel="noopener noreferrer" style={{ color: C.ink, fontWeight: 700 }}
+                <a target="_blank" rel="noopener noreferrer" style={{ color: C.ink, fontWeight: 700 }} onClick={() => signalerClicWhatsapp(code, 'retrait_article', 'suivi')}
                   href={lienWhatsApp(WHATSAPP_SERVICE, `Bonjour, je voudrais retirer un article de ma commande ${referenceCommande(commande.numero)}.`)}>
                   Écris-nous sur WhatsApp
                 </a>.

@@ -19,6 +19,7 @@ import Icone from '@/components/ui/Icone'
 import EtatVide from '@/components/ui/EtatVide'
 import BlocPaiements from '@/components/commande/BlocPaiements'
 import BlocDelai from '@/components/commande/BlocDelai'
+import { BadgeWhatsApp, HistoriqueWhatsApp } from '@/components/commande/SuiviWhatsApp'
 import { textePeriode } from '@/lib/periode'
 import { avanceEnAttente, avanceEstPaiementComplet, avanceNette, remboursementReste } from '@/lib/avance'
 import { formatKMF, normaliserTexte, libelleVariante } from '@/lib/produit'
@@ -176,6 +177,7 @@ function CarteCommande({ commande: c, onOuvrir }) {
         {relancee && <span className="badge badge-or"><Icone icone={Bell} taille={16} /> Relancée</span>}
         {avanceEnAttente(c) && <span className="badge badge-or">{avanceEstPaiementComplet(c) ? 'Paiement en attente' : 'Avance en attente'}</span>}
         {remboursementReste(c) > 0 && <span className="badge badge-rouge">À rembourser</span>}
+        <BadgeWhatsApp commande={c} />
       </span>
       <span className="cc-ligne cc-fort">
         {c.client?.nom} · {c.client?.telephone} · {labelIle(c.ile)}
@@ -307,6 +309,8 @@ export function DetailCommande({ commande: c, onRetour, onTermine, onErreurRecha
             className="btn-secondary"><Icone icone={MessageCircle} taille={18} /> WhatsApp</a>
         </div>
       </div>
+
+      <HistoriqueWhatsApp commande={c} className="carte" />
 
       <BlocPaiements commande={c} executer={agir} occupe={occupe} />
       <BlocDelai commande={c} executer={agir} occupe={occupe} />

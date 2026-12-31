@@ -1,13 +1,14 @@
 'use client'
 
-/* La barre collée en bas de la fiche en mode « plusieurs versions » : pièces, total, ajout au panier. */
+/* La barre collée en bas de la fiche en mode « plusieurs versions » : pièces, total, ajout au panier ou achat. */
 
 import { LigneDevises } from '@/components/ui/Prix'
-import { texteBouton } from '@/lib/versions'
+import BoutonsAchat from '@/components/produit/BoutonsAchat'
+import { texteBouton, texteAchat } from '@/lib/versions'
 import { formatKMF } from '@/lib/produit'
 import { C } from '@/lib/theme'
 
-export default function BarreSelection({ pieces, total, onAjouter, bloque = false, message = '' }) {
+export default function BarreSelection({ pieces, total, onAjouter, onAcheter, bloque = false, message = '' }) {
   return (
     <div className="bs">
       <style href="fiche-barre-selection" precedence="default">{css}</style>
@@ -18,7 +19,10 @@ export default function BarreSelection({ pieces, total, onAjouter, bloque = fals
           <div><b>{formatKMF(total)} KMF</b><LigneDevises kmf={total} /></div>
         </div>
       )}
-      <button type="button" onClick={onAjouter} disabled={pieces === 0 || bloque}>{texteBouton(pieces)}</button>
+      {pieces === 0 && !bloque && <p className="bs-aide" role="status">{texteBouton(0)}.</p>}
+      <BoutonsAchat onAjouter={onAjouter} onAcheter={onAcheter} ajouterBloque={pieces === 0 || bloque} acheterBloque={pieces === 0 || bloque}
+        ajouter={{ court: 'Ajouter au panier', long: pieces > 0 ? texteBouton(pieces) : 'Ajouter au panier' }}
+        acheter={{ court: texteAchat(pieces), long: texteAchat(pieces) }} />
     </div>
   )
 }
@@ -34,10 +38,6 @@ const css = `
   .bs-total { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; font-size: 15px; font-weight: 600; color: ${C.inkDeep}; }
   .bs-total > div { text-align: right; }
   .bs-total b { display: block; font-size: 20px; }
-  .bs button {
-    display: block; width: 100%; min-height: 52px; border: none; border-radius: 10px; cursor: pointer;
-    background: ${C.ink}; color: #fff; font-family: inherit; font-size: 16px; font-weight: 800;
-  }
-  .bs button:disabled { background: ${C.line}; color: ${C.inkSoft}; cursor: default; }
+  .bs-aide { margin: 0 auto 8px; font-size: 14px; font-weight: 700; color: ${C.inkSoft}; text-align: center; }
   @media (min-width: 1000px) { .bs { bottom: 0; } }
 `

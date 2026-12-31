@@ -15,7 +15,7 @@ import { typesDe, versionsDuType, piecesDuType, selection, bornerQuantite, texte
 import { formatKMF } from '@/lib/produit'
 import { C } from '@/lib/theme'
 
-export default function PlusieursVersions({ produit, variantes, bloque = false }) {
+export default function PlusieursVersions({ produit, variantes, bloque = false, onAcheter }) {
   const types = typesDe(variantes)
   const [typeChoisi, setTypeChoisi] = useState('')
   const [quantites, setQuantites] = useState({}) // { [variante_id]: nombre saisi }
@@ -37,6 +37,12 @@ export default function PlusieursVersions({ produit, variantes, bloque = false }
     if (!ok) { setMessage(`Ton panier ne peut pas dépasser ${MAX_LIGNES} articles différents. Retires-en ou choisis moins de modèles.`); return }
     setMessage(texteAjoute(choisi.lignes))
     setQuantites({})
+  }
+
+  const acheter = () => {
+    if (bloque || choisi.pieces === 0) return
+    if (choisi.lignes.length > MAX_LIGNES) { setMessage(`Une commande ne peut pas dépasser ${MAX_LIGNES} articles différents. Choisis moins de modèles.`); return }
+    onAcheter(choisi.lignes.map((l) => ({ id: produit.id, mode: 'unite', quantite: l.quantite, variante_id: l.variante.id })))
   }
 
   const nomLigne = (v) => (avecModeles ? v.modele || libelleConfig(v) : libelleConfig(v))
@@ -92,7 +98,7 @@ export default function PlusieursVersions({ produit, variantes, bloque = false }
         </ul>
       </section>
 
-      <BarreSelection pieces={choisi.pieces} total={choisi.total} onAjouter={ajouter} bloque={bloque} message={message} />
+      <BarreSelection pieces={choisi.pieces} total={choisi.total} onAjouter={ajouter} onAcheter={acheter} bloque={bloque} message={message} />
     </div>
   )
 }
