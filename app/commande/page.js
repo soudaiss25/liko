@@ -13,9 +13,11 @@
 */
 
 import { useState, useEffect } from 'react'
+import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase-browser'
 import { getPanier, viderPanier, retirerDuPanier, problemeLigne } from '@/lib/cart'
-import { Check, ArrowLeft, ShoppingCart } from 'lucide-react'
+import { Check, ArrowLeft, ShoppingCart, Info } from 'lucide-react'
+import { lireAchatDirect, ecrireAchatDirect, viderAchatDirect } from '@/lib/achatDirect'
 import ProduitImage from '@/components/ProduitImage'
 import Icone from '@/components/ui/Icone'
 import EtatVide from '@/components/ui/EtatVide'
@@ -56,7 +58,9 @@ function telephoneComplet(indicatif, numero) {
 
 export default function PageCommande() {
   const supabase = createClient()
+  const router = useRouter()
 
+  const [direct, setDirect] = useState(false)   // « Acheter maintenant » : commande à part, panier intact
   const [chargement, setChargement] = useState(true)
   const [panier, setPanier] = useState([])       // [{ id, mode, quantite }]
   const [produits, setProduits] = useState({})   // { id: produit }
@@ -74,12 +78,15 @@ export default function PageCommande() {
   const [resumeOuvert, setResumeOuvert] = useState(false)
   const [confirmation, setConfirmation] = useState(null) // réponse du guichet
   const [copie, setCopie] = useState(false)
-  const [compris, setCompris] = useState(false) // case "J'ai compris" (obligatoire quand il y a une avance)
 
   /* ── Chargement : panier, produits à jour, frais, compte ── */
   useEffect(() => {
     const charger = async () => {
-      const lignes = getPanier()
+      const achatDirect = new URLSearchParams(window.location.search).get('direct') === '1'
+      const lignes = achatDirect ? lireAchatDirect() : getPanier()
+      // Lien partagé ou page rouverte plus tard : rien à acheter directement, on montre le panier
+      if (achatDirect && lignes.length === 0) { router.replace('/panier'); return }
+      setDirect(achatDirect)
       setPanier(lignes)
 
       const ids = [...new Set(lignes.map((l) => l.id))]
@@ -140,8 +147,15 @@ export default function PageCommande() {
   const nbArticles = lignes.filter((l) => !l.indispo).reduce((s, l) => s + (l.mode === 'lot' ? l.quantite * (l.produit?.qte_min_gros || 1) : l.quantite), 0)
 
   const retirer = (l) => {
-    retirerDuPanier(l.id, l.mode, l.variante_id)
-    setPanier(getPanier())
+    if (direct) {
+      const restantes = lireAchatDirect().filter((x) => !(x.id === l.id && x.mode === l.mode && (x.variante_id || null) === (l.variante_id || null)))
+      ecrireAchatDirect(restantes)
+      if (restantes.length === 0) router.replace('/panier')
+      setPanier(restantes)
+    } else {
+      retirerDuPanier(l.id, l.mode, l.variante_id)
+      setPanier(getPanier())
+    }
     setErreurGlobale('')
   }
 
@@ -159,7 +173,6 @@ export default function PageCommande() {
 
   const commander = async () => {
     if (envoi) return // anti double-clic
-    if (avance > 0 && !compris) return // la case "J'ai compris" est obligatoire
     setErreurGlobale('')
 
     if (lignesIndispo.length > 0) {
@@ -194,7 +207,8 @@ export default function PageCommande() {
       return
     }
 
-    viderPanier()
+    if (direct) viderAchatDirect()
+    else viderPanier()
     memoriserSuivi(data.code_suivi)
     setConfirmation({ ...data, telephone: telephoneComplet(form.indicatif, form.numero), prenom: form.prenom.trim(), dateCommande: new Date().toISOString(), complet: completSeul, invite: !connecte, nom: form.nom.trim(), email: form.email.trim(), adresse: form.adresse.trim() })
     window.scrollTo({ top: 0 })
@@ -224,28 +238,30 @@ export default function PageCommande() {
             {referenceCommande(confirmation.numero)}
             {Number(confirmation.montant_avance_requis) > 0
               ? <> · {confirmation.complet ? 'À payer avant l\u2019achat' : 'Avance à payer'} : {formatKMF(confirmation.montant_avance_requis)} KMF · {confirmation.complet ? 'Livraison à la réception' : 'Reste à la livraison'} : {formatKMF(confirmation.montant_a_la_livraison)} KMF</>
-              : <> · {formatKMF(confirmation.montant_total)} KMF à payer à la livraison</>}
+                : <> · {formatKMF(confirmation.montant_total)} KMF à payer à la livraison</>}
           </p>
+
+          {Number(confirmation.montant_avance_requis) > 0 && (
+            <div className="cm-bloc cm-payer">
+              <h2>{confirmation.complet ? 'À payer avant l\u2019achat' : 'Ton avance'} : {formatKMF(confirmation.montant_avance_requis)} KMF</h2>
+              <InstructionsAvance
+                montant={confirmation.montant_avance_requis}
+                reference={referenceCommande(confirmation.numero)}
+                codeSuivi={confirmation.code_suivi}
+                page="confirmation"
+              />
+            </div>
+          )}
 
           <div className="cm-bloc cm-prochaine">
             <h2>La suite</h2>
             <p>
               {Number(confirmation.montant_avance_requis) > 0
-                ? <>{confirmation.complet ? 'Paie ta commande (voir ci-dessous).' : 'Paie ton avance (voir ci-dessous).'} Nous t&apos;appelons ensuite au <b>{telephoneLisible(confirmation.telephone)}</b> pour confirmer ta commande : elle ne peut être confirmée qu&apos;une fois {confirmation.complet ? 'le paiement reçu' : 'l\u2019avance reçue'}. Garde ton téléphone près de toi.</>
+                ? <>{confirmation.complet ? 'Paie ta commande (voir ci-dessus).' : 'Paie ton avance (voir ci-dessus).'} Nous t&apos;appelons ensuite au <b>{telephoneLisible(confirmation.telephone)}</b> pour confirmer ta commande : elle ne peut être confirmée qu&apos;une fois {confirmation.complet ? 'le paiement reçu' : 'l\u2019avance reçue'}. Garde ton téléphone près de toi.</>
                 : <>Nous t&apos;appelons au <b>{telephoneLisible(confirmation.telephone)}</b> pour confirmer ta commande. Garde ton téléphone près de toi. Rien n&apos;est acheté avant cet appel.</>}
             </p>
             <p className="cm-aide">Le délai de livraison te sera annoncé lors de notre appel.</p>
           </div>
-
-          {Number(confirmation.montant_avance_requis) > 0 && (
-            <div className="cm-bloc">
-              <h2>{confirmation.complet ? 'À payer avant l\u2019achat' : 'Ton avance'} : {formatKMF(confirmation.montant_avance_requis)} KMF</h2>
-              <InstructionsAvance
-                montant={confirmation.montant_avance_requis}
-                reference={referenceCommande(confirmation.numero)}
-              />
-            </div>
-          )}
 
           <div className="cm-bloc">
             <h2>Ton lien de suivi</h2>
@@ -266,7 +282,7 @@ export default function PageCommande() {
           )}
 
           <div className="cm-merci-boutons">
-            <a href={`/suivi/${confirmation.code_suivi}`} className="cm-btn-principal">Suivre ma commande</a>
+            <a href={`/suivi/${confirmation.code_suivi}`} className={Number(confirmation.montant_avance_requis) > 0 ? 'cm-btn-secondaire cm-suivre' : 'cm-btn-principal'}>Suivre ma commande</a>
             <Link href="/" className="cm-lien-simple">Continuer mes achats</Link>
           </div>
         </main>
@@ -356,6 +372,9 @@ export default function PageCommande() {
 
         <div className="cm-colonne-form">
           <h1 className="cm-titre">Finaliser ma commande</h1>
+          {direct && (
+            <p className="cm-direct" role="status">Achat direct de {panier.length > 1 ? 'ces articles' : 'cet article'} · ton panier est gardé</p>
+          )}
           <p className="cm-sous-titre">Aucun paiement en ligne. {TEXTE_GLOBAL}.</p>
 
           {/* ── 1. Coordonnées ── */}
@@ -363,7 +382,7 @@ export default function PageCommande() {
             <div className="cm-bloc-tete">
               <h2 id="t-coord">Tes coordonnées</h2>
               {!compte && (
-                <a href="/login?suite=/commande" className="cm-lien-simple">J&apos;ai un compte</a>
+                <a href={direct ? `/login?suite=${encodeURIComponent('/commande?direct=1')}` : '/login?suite=/commande'} className="cm-lien-simple">J&apos;ai un compte</a>
               )}
             </div>
             {compte && <p className="cm-aide">Connecté : tes informations sont pré-remplies, tu peux les modifier pour cette livraison.</p>}
@@ -470,14 +489,14 @@ export default function PageCommande() {
             </div>
 
             {avance > 0 && (
-              <label className="cm-comprendre">
-                <input type="checkbox" checked={compris} onChange={(e) => setCompris(e.target.checked)} />
-                <span>
-                  J&apos;ai compris : tant que {NOM_BOUTIQUE} n&apos;a pas acheté mon produit auprès du fournisseur, {completSeul ? 'mon paiement' : 'mon avance'} est
-                  remboursable si j&apos;annule. Une fois le produit acheté, {completSeul ? 'il' : 'l\u2019avance'} ne peut plus être rendu{completSeul ? '' : 'e'}.
+              <div className="cm-info" role="note">
+                <Icone icone={Info} taille={22} />
+                <p>
+                  <b>Bon à savoir :</b> tant que {NOM_BOUTIQUE} n&apos;a pas acheté ton produit auprès du fournisseur, {completSeul ? 'ton paiement' : 'ton avance'} est
+                  remboursable si tu annules. Une fois le produit acheté, {completSeul ? 'il' : 'l\u2019avance'} ne peut plus être rendu{completSeul ? '' : 'e'}.
                   Nous t&apos;appelons toujours avant d&apos;acheter.
-                </span>
-              </label>
+                </p>
+              </div>
             )}
           </section>
         </div>
@@ -491,10 +510,7 @@ export default function PageCommande() {
 
           <div className="cm-validation">
             {erreurGlobale && <p role="alert" className="cm-erreur">{erreurGlobale}</p>}
-            {avance > 0 && !compris && (
-              <p className="cm-rassurance">Coche la case « J&apos;ai compris » dans la partie Paiement pour continuer.</p>
-            )}
-            <button onClick={commander} disabled={envoi || (avance > 0 && !compris)} className="cm-btn-principal cm-btn-commander">
+            <button onClick={commander} disabled={envoi} className="cm-btn-principal cm-btn-commander">
               {envoi ? 'Envoi de ta commande…' : `Confirmer ma commande · ${formatKMF(total)} KMF`}
             </button>
             <p className="cm-rassurance">Tes informations servent uniquement à ta livraison.</p>
@@ -605,11 +621,12 @@ const css = `
     width: 26px; height: 26px; border-radius: 50%; background: ${C.ink}; color: #fff;
     display: flex; align-items: center; justify-content: center; flex-shrink: 0;
   }
-  .cm-comprendre {
-    display: flex; align-items: flex-start; gap: 12px; margin-top: 12px; padding: 12px 16px;
-    border: 1.5px solid ${C.ink}; border-radius: 8px; font-size: 15px; line-height: 1.5; cursor: pointer;
-  }
-  .cm-comprendre input { width: 22px; height: 22px; margin-top: 2px; flex-shrink: 0; accent-color: ${C.ink}; }
+  .cm-info { display: flex; align-items: flex-start; gap: 12px; margin-top: 12px; padding: 12px 16px; background: ${C.sand}; border-radius: 8px; font-size: 15px; line-height: 1.5; }
+  .cm-info svg { flex: none; margin-top: 1px; color: ${C.ink}; }
+  .cm-info p { margin: 0; }
+  .cm-direct { background: ${C.sand}; border: 1px solid ${C.line}; border-radius: 8px; padding: 10px 14px; margin: 8px 0; font-size: 15px; font-weight: 700; }
+  .cm-payer { border: 2px solid ${C.ink}; }
+  .cm-suivre { width: 100%; }
   .cm-paiement b { display: block; font-size: 15px; }
   .cm-paiement span { font-size: 14px; color: ${C.inkSoft}; }
 

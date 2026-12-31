@@ -12,6 +12,8 @@ import EtatVide from '@/components/ui/EtatVide'
 import { Squelette } from '@/components/ui/Squelette'
 import { WifiOff, Smartphone, BadgeCheck, Lock, Play, Heart, Check, Minus, Plus, Truck, Banknote, PackageX, RotateCcw, MessageCircle } from 'lucide-react'
 import { ajouterAuPanier } from '@/lib/cart'
+import { ecrireAchatDirect } from '@/lib/achatDirect'
+import BoutonsAchat from '@/components/produit/BoutonsAchat'
 import { photoDeCouleur } from '@/lib/photosCouleur'
 import ChoixConfig from '@/components/produit/ChoixConfig'
 import PlusieursVersions from '@/components/produit/PlusieursVersions'
@@ -191,6 +193,13 @@ export default function FicheProduit() {
     setTimeout(() => setAjoute(false), 1800)
   }
 
+  /* Achat direct : seulement cet article, le panier n'est pas touché */
+  const acheter = () => {
+    if (raisonBloquee) return
+    const ligne = { id: produit.id, mode: enGros ? 'lot' : 'unite', quantite, ...(varianteChoisie ? { variante_id: varianteChoisie.id } : {}) }
+    if (ecrireAchatDirect([ligne])) router.push('/commande?direct=1')
+  }
+
   if (chargement) {
     return (
       <div className="app">
@@ -229,7 +238,7 @@ export default function FicheProduit() {
   }
 
   return (
-    <div className={`app ${multi ? 'app-multi' : ''}`}>
+    <div className={`app ${multi ? 'app-multi' : 'app-achat'}`}>
       <style>{css}</style>
       
       <Header />
@@ -372,7 +381,8 @@ export default function FicheProduit() {
 
             {multi ? (
               <>
-                <PlusieursVersions produit={produit} variantes={variantes.filter(estVersion)} bloque={masquePourClients} />
+                <PlusieursVersions produit={produit} variantes={variantes.filter(estVersion)} bloque={masquePourClients}
+                  onAcheter={(lignes) => { if (ecrireAchatDirect(lignes)) router.push('/commande?direct=1') }} />
                 {masquePourClients && <p className="add-raison" role="status">{raisonBloquee}</p>}
                 <MentionDevises />
                 {!user && <p className="guest-note">Pas besoin de compte : tu commandes avec ton prénom et ton téléphone.</p>}
@@ -440,9 +450,18 @@ export default function FicheProduit() {
                   aria-pressed={favori} aria-label={favori ? 'Retirer des favoris' : 'Ajouter aux favoris'}>
                   <Icone icone={Heart} taille={24} fill={favori ? C.clay : 'none'} color={favori ? C.clay : C.inkDeep} />
                 </button>
-                <button onClick={ajouterPanier} disabled={masquePourClients} className={`add-btn ${ajoute ? 'add-btn-done' : ''}`}>
-                  {ajoute ? <><Icone icone={Check} /> Ajouté au panier</> : varianteChoisie ? `Ajouter — ${libelleCourt(varianteChoisie)}` : 'Ajouter au panier'}
-                </button>
+                <div className="achat-barre">
+                  {raisonChoix && <p className="achat-aide" role="status">{raisonBloquee}</p>}
+                  <BoutonsAchat
+                    onAjouter={ajouterPanier} ajouterBloque={masquePourClients} ajoute={ajoute}
+                    onAcheter={acheter} acheterBloque={!!raisonBloquee}
+                    ajouter={{
+                      court: ajoute ? 'Ajouté' : 'Ajouter au panier',
+                      long: ajoute ? <><Icone icone={Check} /> Ajouté au panier</> : varianteChoisie ? `Ajouter — ${libelleCourt(varianteChoisie)}` : 'Ajouter au panier',
+                    }}
+                    acheter={{ court: 'Acheter', long: 'Acheter maintenant' }}
+                  />
+                </div>
               </div>
               {masquePourClients && <p className="add-raison" role="status">{raisonBloquee}</p>}
               {confirmation && (
@@ -549,8 +568,6 @@ const css = `
   .option-label { font-size: 15px; font-weight: 700; color: ${C.inkDeep}; margin-bottom: 8px; }
   .choix-variante { border-radius: 10px; }
   .choix-variante-manque { outline: 2px solid ${C.clay}; outline-offset: 8px; }
-  .add-btn:disabled { background: ${C.line}; color: ${C.inkSoft}; cursor: not-allowed; }
-  .add-btn:disabled:hover { background: ${C.line}; }
   .app-multi { padding-bottom: 260px; }
   .add-raison { font-size: 14px; color: ${C.clay}; font-weight: 600; margin: 12px 0 0; line-height: 1.4; }
   .bandeau-masque { background: #fbf0d9; border: 1px solid #e6c987; color: #4d3305; border-radius: 8px; padding: 12px 16px; margin: 0 0 16px; font-size: 15px; font-weight: 700; }
@@ -603,14 +620,16 @@ const css = `
     display: flex; align-items: center; justify-content: center;
   }
   .fav-btn:hover { border-color: ${C.inkSoft}; }
-  .add-btn {
-    flex: 1; min-height: 52px; border: none; border-radius: 8px; cursor: pointer;
-    display: flex; align-items: center; justify-content: center; gap: 8px;
-    background: ${C.gold}; color: ${C.inkDeep}; font-size: 16px; font-weight: 800; font-family: inherit;
+  .achat-barre { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+  .achat-aide { font-size: 14px; font-weight: 700; color: ${C.clay}; margin: 0; line-height: 1.35; text-align: center; }
+  /* Téléphone : les deux boutons restent collés en bas, au-dessus de la navigation */
+  @media (max-width: 999px) {
+    .achat-barre {
+      position: fixed; left: 0; right: 0; bottom: calc(61px + env(safe-area-inset-bottom, 0px)); z-index: 39;
+      padding: 8px 12px 10px; background: ${C.white}; border-top: 1px solid ${C.line}; box-shadow: 0 -6px 18px rgba(0,0,0,.08);
+    }
+    .app-achat { padding-bottom: calc(180px + env(safe-area-inset-bottom, 0px)); }
   }
-  .add-btn:hover { background: ${C.goldDeep}; }
-  .add-btn-done { background: ${C.leaf}; color: ${C.white}; }
-  .add-btn-done:hover { background: ${C.leaf}; }
   .guest-note { font-size: 14px; color: ${C.inkSoft}; margin: 12px 0 0; line-height: 1.5; }
 
   .emballage-neutre { display: flex; align-items: center; gap: 8px; background: ${C.sand}; border: 1px solid ${C.line}; border-radius: 8px; padding: 12px 16px; font-size: 14px; font-weight: 700; color: ${C.inkDeep}; margin: 0 0 12px; }

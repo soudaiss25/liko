@@ -18,6 +18,8 @@ import Badge from '@/components/ui/Badge'
 import BlocPaiements from '@/components/commande/BlocPaiements'
 import BlocDelai from '@/components/commande/BlocDelai'
 import ChoixDelai from '@/components/commande/ChoixDelai'
+import { BadgeWhatsApp, HistoriqueWhatsApp } from '@/components/commande/SuiviWhatsApp'
+import { etatClicWhatsapp } from '@/lib/whatsappSuivi'
 import { periodeValide, textePeriode } from '@/lib/periode'
 import { avanceReste, avanceEnAttente, avanceEstPaiementComplet, remboursementReste } from '@/lib/avance'
 import { ChargementListe } from '@/components/ui/Squelette'
@@ -34,6 +36,7 @@ const FILTRES = [
   { id: 'en_cours', label: 'En cours', test: (c) => ['confirmee', 'en_achat', 'expediee', 'arrivee', 'en_livraison'].includes(c.statut) },
   { id: 'a_surveiller', label: 'À surveiller', test: (c) => aSurveiller(c) },
   { id: 'terminees', label: 'Terminées', test: (c) => ['livree', 'annulee'].includes(c.statut) },
+  { id: 'sans_whatsapp', label: 'N’a pas écrit sur WhatsApp', test: (c) => etatClicWhatsapp(c)?.ton === 'orange' },
 ]
 
 /* Une commande "à surveiller" = quelque chose bloque et demande une décision */
@@ -150,6 +153,7 @@ export default function Commandes({ onChange }) {
                     {avanceEnAttente(c) && <Badge ton="or">{avanceEstPaiementComplet(c) ? 'Paiement en attente' : 'Avance en attente'}</Badge>}
                     {remboursementReste(c) > 0 && <Badge ton="rouge">À rembourser</Badge>}
                     {aSurveiller(c) && <Badge ton="rouge">À surveiller</Badge>}
+                    <BadgeWhatsApp commande={c} />
                   </span>
                   <span className="ac-ligne-client">
                     {c.client?.nom || 'Client'} · {c.client?.telephone}
@@ -358,6 +362,8 @@ function DetailCommande({ commande: c, message, onRetour, agir }) {
         </div>
 
         <div>
+          <HistoriqueWhatsApp commande={c} className="ac-carte" />
+
           {/* ── Historique ── */}
           <div className="ac-carte">
             <h2>Historique</h2>
