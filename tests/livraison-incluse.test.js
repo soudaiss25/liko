@@ -13,8 +13,8 @@ describe('livraison incluse dans le prix', () => {
     expect(lire('app/produits/[id]/page.js')).toContain('Livraison incluse</p>')
   })
 
-  it('plus aucun texte client n’annonce une livraison offerte ou à payer en plus', () => {
-    const fichiers = ['app/commande/page.js', 'app/panier/page.js', 'app/conditions-de-vente/page.js', 'app/suivi/[code]/page.js', 'lib/paiement.js']
+  it('plus aucun texte n’annonce une livraison offerte ou à payer en plus', () => {
+    const fichiers = ['app/commande/page.js', 'app/panier/page.js', 'app/conditions-de-vente/page.js', 'app/suivi/[code]/page.js', 'lib/paiement.js', 'components/admin/FormulaireProduit.js']
     for (const f of fichiers) {
       expect(lire(f), f).not.toMatch(/Offerte|offerte|Frais par téléphone|frais dépendent|frais de livraison|[Ll]ivraison (à payer|se paie)/)
     }
