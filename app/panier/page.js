@@ -231,7 +231,7 @@ export default function Panier() {
                 </div>
                 <div className="summary-row">
                   <span>Livraison</span>
-                  <span className="summary-livraison">Les frais dépendent de ton île. Tu les vois avant de confirmer.</span>
+                  <span className="summary-livraison">Livraison incluse sur les 3 îles.</span>
                 </div>
 
                 <div className="summary-divider" />

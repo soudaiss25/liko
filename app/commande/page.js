@@ -237,7 +237,7 @@ export default function PageCommande() {
           <p className="cm-merci-ref">
             {referenceCommande(confirmation.numero)}
             {Number(confirmation.montant_avance_requis) > 0
-              ? <> · {confirmation.complet ? 'À payer avant l\u2019achat' : 'Avance à payer'} : {formatKMF(confirmation.montant_avance_requis)} KMF · {confirmation.complet ? 'Livraison à la réception' : 'Reste à la livraison'} : {formatKMF(confirmation.montant_a_la_livraison)} KMF</>
+              ? <> · {confirmation.complet ? 'À payer avant l\u2019achat' : 'Avance à payer'} : {formatKMF(confirmation.montant_avance_requis)} KMF · {confirmation.complet ? 'Livraison incluse' : `Reste à la livraison : ${formatKMF(confirmation.montant_a_la_livraison)} KMF`}</>
                 : <> · {formatKMF(confirmation.montant_total)} KMF à payer à la livraison</>}
           </p>
 
@@ -338,14 +338,14 @@ export default function PageCommande() {
         <div>
           <dt>Livraison</dt>
           <dd>
-            {!form.ile ? 'Selon ton île' : fraisIle === undefined ? 'Confirmée par téléphone' : fraisIle === 0 ? 'Offerte' : `${formatKMF(fraisIle)} KMF`}
+            {!fraisIle ? 'Incluse' : `${formatKMF(fraisIle)} KMF`}
           </dd>
         </div>
         {avance > 0 ? (
           <>
             <div><dt>Total</dt><dd>{formatKMF(total)} KMF<LigneDevises kmf={total} /></dd></div>
             <div><dt>{completSeul ? 'À payer avant l\u2019achat' : 'À payer maintenant (avance)'}</dt><dd>{formatKMF(avance)} KMF</dd></div>
-            <div className="cm-total"><dt>{completSeul ? 'Livraison à payer à la réception' : 'À payer à la livraison'}</dt><dd>{formatKMF(Math.max(total - avance, 0))} KMF</dd></div>
+            <div className="cm-total"><dt>{completSeul ? 'À payer à la réception' : 'À payer à la livraison'}</dt><dd>{formatKMF(Math.max(total - avance, 0))} KMF</dd></div>
           </>
         ) : (
           <div className="cm-total"><dt>Total à payer à la livraison</dt><dd>{formatKMF(total)} KMF<LigneDevises kmf={total} /></dd></div>
@@ -438,7 +438,7 @@ export default function PageCommande() {
                     <b>{ile.label}</b>
                     <span>{ile.aussi}</span>
                     <small>
-                      {frais[ile.valeur] === undefined ? 'Frais par téléphone' : frais[ile.valeur] === 0 ? 'Livraison offerte' : `Livraison ${formatKMF(frais[ile.valeur])} KMF`}
+                      {!frais[ile.valeur] ? 'Livraison incluse' : `Livraison ${formatKMF(frais[ile.valeur])} KMF`}
                     </small>
                   </label>
                 ))}
@@ -470,7 +470,7 @@ export default function PageCommande() {
                     {completSeul ? (
                       <>
                         <b>Paiement complet à la commande : {formatKMF(avance)} KMF</b>
-                        <span>Tu paies tes articles après ta commande (instructions sur la page suivante). La livraison ({formatKMF(Math.max(total - avance, 0))} KMF) se paie en espèces à la réception.</span>
+                        <span>Tu paies tes articles après ta commande (instructions sur la page suivante). La livraison est incluse dans le prix.</span>
                       </>
                     ) : (
                       <>

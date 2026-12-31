@@ -174,7 +174,7 @@ export default function PageSuivi() {
           </p>
           {aPayer && (
             <div className="sv-montant">
-              <span>{avanceEstPaiementComplet(commande) ? 'Livraison à payer à la réception' : avecAvance ? 'Reste à payer à la livraison' : 'À payer à la livraison'}</span>
+              <span>{avanceEstPaiementComplet(commande) ? 'À payer à la réception' : avecAvance ? 'Reste à payer à la livraison' : 'À payer à la livraison'}</span>
               <b>{formatKMF(resteALaLivraison(commande))} KMF</b>
             </div>
           )}

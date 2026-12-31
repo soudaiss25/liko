@@ -348,6 +348,7 @@ export default function FicheProduit() {
               )}
             </div>
             <LigneDevises kmf={enGros ? prixLot : sel.prix} className="info-devises" />
+            <p className="info-livraison"><Icone icone={Truck} /> Livraison incluse</p>
             <ResumeAvis donnees={avisPublics} />
             <p className="price-note"><b className={`pc-badge pc-badge-${tonPaiement(produit)}`}>{badgePaiement(produit)}</b> {detailPaiement(produit)}</p>
             {lotPossible && (
@@ -599,6 +600,7 @@ const css = `
   .pc-badge-vert { background: #e6f3ec; color: #2c6e4d; }
   .info-des { font-size: 18px; font-weight: 600; color: ${C.inkSoft}; }
   .info-devises { margin: -4px 0 10px; }
+  .info-livraison { display: flex; align-items: center; gap: 6px; font-size: 14px; color: ${C.inkSoft}; margin: -4px 0 16px; }
   .cta-devises { text-align: right; margin: -4px 0 10px; }
   .avis-choix { font-size: 14px; color: ${C.inkSoft}; margin: -8px 0 16px; line-height: 1.4; }
   .ajout-ok { display: flex; align-items: flex-start; gap: 10px; margin: 12px 0 0; padding: 12px 14px; background: #e9f5ee; border: 1px solid #a9d5bc; border-radius: 10px; font-size: 15px; font-weight: 600; color: #1f5238; line-height: 1.45; }
