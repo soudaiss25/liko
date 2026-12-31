@@ -89,7 +89,7 @@ function versFormulaire(p) {
 const MODES_PAIEMENT = [
   { valeur: 'livraison', icone: Banknote, titre: 'Paiement à la livraison', texte: 'Le client paie tout à la réception.' },
   { valeur: 'avance', icone: Wallet, titre: 'Avance', texte: 'Le client paie une partie avant l\u2019achat, le reste à la réception.' },
-  { valeur: 'integral', icone: CreditCard, titre: 'Paiement complet', texte: 'Le client paie tout avant l\u2019achat. La livraison reste payée à la réception.' },
+  { valeur: 'integral', icone: CreditCard, titre: 'Paiement complet', texte: 'Le client paie tout avant l\u2019achat. La livraison est incluse dans le prix.' },
 ]
 
 const valeursUniques = (liste) => [...new Set(liste.filter(Boolean))]
