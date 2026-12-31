@@ -9,7 +9,7 @@ const bon = { ok: true, donnees: { produits: [produit], ignores: [] } }
 const limite = { ok: false, code: 'LIMITE_GRATUITE' }
 
 const outils = (appelerPage, patch = {}) => ({
-  nbPages: 3,
+  fin: 3,
   reglages: { categorie: 'Vêtements', tailles: ['M'], multiplicateur: 3, arrondi: 500 },
   taux: { USD: 440 },
   rendre: async (n) => `page-${n}`,
@@ -45,7 +45,7 @@ describe('Lecture page par page', () => {
     expect(suite.sauver.mock.calls.map((c) => c[0])).toEqual([2, 3])
   })
   it('vérifie la couleur douteuse sur sa photo et garde « à vérifier »', async () => {
-    const o = outils(async () => bon, { nbPages: 1 })
+    const o = outils(async () => bon, { fin: 1 })
     await lireCatalogueEntier(o)
     expect(o.sauver.mock.calls[0][1].brouillons[0].couleurs[0]).toMatchObject({ nom: 'Noir', aVerifier: true, photo: 'photo' })
   })
