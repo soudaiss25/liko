@@ -22,7 +22,7 @@ import ProduitImage from '@/components/ProduitImage'
 import Icone from '@/components/ui/Icone'
 import EtatVide from '@/components/ui/EtatVide'
 import { ChargementListe } from '@/components/ui/Squelette'
-import { formatKMF, libelleVariante } from '@/lib/produit'
+import { formatKMF, libelleVariante, livraisonIncluse } from '@/lib/produit'
 import { prixConfig } from '@/lib/configurations'
 import { LigneDevises, MentionDevises } from '@/components/ui/Prix'
 import { affichable } from '@/lib/catalogue'
@@ -92,7 +92,7 @@ export default function PageCommande() {
       const ids = [...new Set(lignes.map((l) => l.id))]
       const [resProduits, resVariantes, resFrais, resUser] = await Promise.all([
         ids.length
-          ? supabase.from('produits').select('id, nom, categorie, images, prix_detail, prix_barre, prix_gros, qte_min_gros, mode_paiement, avance_unitaire, actif').in('id', ids)
+          ? supabase.from('produits').select('id, nom, categorie, images, prix_detail, prix_barre, prix_gros, qte_min_gros, mode_paiement, avance_unitaire, livraison_incluse, actif').in('id', ids)
           : Promise.resolve({ data: [] }),
         ids.length
           ? supabase.from('variantes').select('id, produit_id, type_version, modele, taille, couleur, stockage, reseau, etat_produit, prix, prix_barre, disponible').in('produit_id', ids)
@@ -144,6 +144,7 @@ export default function PageCommande() {
   const total = sousTotal + (fraisIle || 0)
   const avance = avanceEstimee(lignes.filter((l) => !l.indispo), produits) // affichage seulement : la base recalcule
   const completSeul = toutEstPaiementComplet(lignes.filter((l) => !l.indispo), produits)
+  const enPlus = lignes.some((l) => !l.indispo && !livraisonIncluse(l.produit))   // au moins un article sans livraison incluse
   const nbArticles = lignes.filter((l) => !l.indispo).reduce((s, l) => s + (l.mode === 'lot' ? l.quantite * (l.produit?.qte_min_gros || 1) : l.quantite), 0)
 
   const retirer = (l) => {
@@ -237,9 +238,12 @@ export default function PageCommande() {
           <p className="cm-merci-ref">
             {referenceCommande(confirmation.numero)}
             {Number(confirmation.montant_avance_requis) > 0
-              ? <> · {confirmation.complet ? 'À payer avant l\u2019achat' : 'Avance à payer'} : {formatKMF(confirmation.montant_avance_requis)} KMF · {confirmation.complet ? 'Livraison incluse' : `Reste à la livraison : ${formatKMF(confirmation.montant_a_la_livraison)} KMF`}</>
+              ? <> · {confirmation.complet ? 'À payer avant l\u2019achat' : 'Avance à payer'} : {formatKMF(confirmation.montant_avance_requis)} KMF · {confirmation.complet ? (confirmation.livraison_en_plus ? 'Livraison à payer à la réception' : 'Livraison incluse') : `Reste à la livraison : ${formatKMF(confirmation.montant_a_la_livraison)} KMF`}</>
                 : <> · {formatKMF(confirmation.montant_total)} KMF à payer à la livraison</>}
           </p>
+          {confirmation.livraison_en_plus && (
+            <p>La livraison n&apos;est pas comprise dans ce montant : nous t&apos;annonçons les frais à l&apos;appel de confirmation.</p>
+          )}
 
           {Number(confirmation.montant_avance_requis) > 0 && (
             <div className="cm-bloc cm-payer">
@@ -338,17 +342,17 @@ export default function PageCommande() {
         <div>
           <dt>Livraison</dt>
           <dd>
-            {!fraisIle ? 'Incluse' : `${formatKMF(fraisIle)} KMF`}
+            {enPlus ? 'En plus, annoncée avant l\u2019achat' : !fraisIle ? 'Incluse' : `${formatKMF(fraisIle)} KMF`}
           </dd>
         </div>
         {avance > 0 ? (
           <>
-            <div><dt>Total</dt><dd>{formatKMF(total)} KMF<LigneDevises kmf={total} /></dd></div>
+            <div><dt>{enPlus ? 'Total hors livraison' : 'Total'}</dt><dd>{formatKMF(total)} KMF<LigneDevises kmf={total} /></dd></div>
             <div><dt>{completSeul ? 'À payer avant l\u2019achat' : 'À payer maintenant (avance)'}</dt><dd>{formatKMF(avance)} KMF</dd></div>
             <div className="cm-total"><dt>{completSeul ? 'À payer à la réception' : 'À payer à la livraison'}</dt><dd>{formatKMF(Math.max(total - avance, 0))} KMF</dd></div>
           </>
         ) : (
-          <div className="cm-total"><dt>Total à payer à la livraison</dt><dd>{formatKMF(total)} KMF<LigneDevises kmf={total} /></dd></div>
+          <div className="cm-total"><dt>{enPlus ? 'Total hors livraison' : 'Total à payer à la livraison'}</dt><dd>{formatKMF(total)} KMF<LigneDevises kmf={total} /></dd></div>
         )}
       </dl>
       <MentionDevises />
@@ -365,7 +369,7 @@ export default function PageCommande() {
         <div className="cm-resume-mobile">
           <button className="cm-resume-bouton" onClick={() => setResumeOuvert(!resumeOuvert)} aria-expanded={resumeOuvert}>
             <span>{resumeOuvert ? 'Masquer' : 'Voir'} le détail · {nbArticles} article{nbArticles > 1 ? 's' : ''}</span>
-            <b>{formatKMF(total)} KMF</b>
+            <b>{formatKMF(total)} KMF{enPlus ? ' hors livraison' : ''}</b>
           </button>
           {resumeOuvert && <div className="cm-resume-contenu">{Resume}</div>}
         </div>
@@ -438,7 +442,7 @@ export default function PageCommande() {
                     <b>{ile.label}</b>
                     <span>{ile.aussi}</span>
                     <small>
-                      {!frais[ile.valeur] ? 'Livraison incluse' : `Livraison ${formatKMF(frais[ile.valeur])} KMF`}
+                      {enPlus ? 'Livraison en plus' : !frais[ile.valeur] ? 'Livraison incluse' : `Livraison ${formatKMF(frais[ile.valeur])} KMF`}
                     </small>
                   </label>
                 ))}
@@ -470,7 +474,7 @@ export default function PageCommande() {
                     {completSeul ? (
                       <>
                         <b>Paiement complet à la commande : {formatKMF(avance)} KMF</b>
-                        <span>Tu paies tes articles après ta commande (instructions sur la page suivante). La livraison est incluse dans le prix.</span>
+                        <span>Tu paies tes articles après ta commande (instructions sur la page suivante).{enPlus ? '' : ' La livraison est incluse dans le prix.'}</span>
                       </>
                     ) : (
                       <>

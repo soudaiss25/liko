@@ -14,7 +14,7 @@ import ProduitImage from '@/components/ProduitImage'
 import Icone from '@/components/ui/Icone'
 import EtatVide from '@/components/ui/EtatVide'
 import Badge from '@/components/ui/Badge'
-import { CATEGORIES, formatKMF, prixPieceEnLot, normaliserTexte, peutPublier } from '@/lib/produit'
+import { CATEGORIES, formatKMF, prixPieceEnLot, normaliserTexte, peutPublier, livraisonIncluse } from '@/lib/produit'
 
 import { C } from '@/lib/theme'
 /* Valeurs "rien de filtré". Exportée pour que la page puisse s'en servir. */
@@ -254,6 +254,7 @@ export default function ListeProduits({
 
                 <div className="lp-prix">
                   {peutPublier(p) ? <b>{formatKMF(p.prix_detail)} KMF</b> : <Badge ton="or">Prix à renseigner</Badge>}
+                  {!livraisonIncluse(p) && <span className="lp-prix-gros"><Badge ton="or">Livraison en plus</Badge></span>}
                   {p.prix_gros && (
                     <span className="lp-prix-gros">en lot : {formatKMF(prixPieceEnLot(p))} KMF/pièce</span>
                   )}

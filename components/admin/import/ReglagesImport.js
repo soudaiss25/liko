@@ -19,7 +19,7 @@ import BlocPages from './BlocPages'
 
 export const REGLAGES_DEFAUT = {
   categorie: CATEGORIES[0], type: '', publicCible: '', origine: 'Chine', tailles: ['S', 'M', 'L', 'XL'],
-  multiplicateur: 3, arrondi: 500, modePaiement: 'livraison', avance: '',
+  multiplicateur: 3, arrondi: 500, modePaiement: 'livraison', avance: '', livraisonIncluse: true,
 }
 
 const PAIEMENTS = [
@@ -188,6 +188,13 @@ export default function ReglagesImport({ reglages, onReglages, produits, taux, o
               onChange={(e) => changer({ avance: e.target.value })} />
           </div>
         )}
+      </div>
+
+      <div className="field">
+        <label className="checkbox-row">
+          <input type="checkbox" checked={r.livraisonIncluse !== false} onChange={(e) => changer({ livraisonIncluse: e.target.checked })} />
+          <span>Le prix affiché inclut la livraison</span>
+        </label>
       </div>
 
       {erreur && <p className="err" role="alert">{erreur}</p>}

@@ -34,7 +34,7 @@ import { DELAI_LIVRAISON } from '@/lib/config'
 import { C } from '@/lib/theme'
 import { useAuMontage } from '@/lib/hooks'
 
-const COLONNES = 'id, nom, description, categorie, sous_categorie, marque, public_cible, origine, prix_detail, prix_barre, prix_gros, qte_min_gros, mode_paiement, avance_unitaire, images, created_at'
+const COLONNES = 'id, nom, description, categorie, sous_categorie, marque, public_cible, origine, prix_detail, prix_barre, prix_gros, qte_min_gros, mode_paiement, avance_unitaire, livraison_incluse, images, created_at'
 const CATEGORIES_TOUTES = categoriesVisibles()
 const PUBLICS_ONGLETS = [{ valeur: 'tout', label: 'Tout' }, { valeur: 'femme', label: 'Femme' }, { valeur: 'homme', label: 'Homme' }, { valeur: 'enfant', label: 'Enfant' }]
 

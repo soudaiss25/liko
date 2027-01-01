@@ -39,8 +39,7 @@ import {
   marquesDe, typeObligatoire, nettoyerLibelle, libelleProche, categorieCanonique, CATEGORIE_ADULTE, formatKMF, prixPieceEnLot,
   modeTailles, variantesAnciennes,
   ordonnerValeurs, taillesProposees, COULEURS_COURANTES,
-  peutPublier, messageErreurPrix, MESSAGE_PRIX_REQUIS,
-} from '@/lib/produit'
+  peutPublier, messageErreurPrix, MESSAGE_PRIX_REQUIS, livraisonIncluse } from '@/lib/produit'
 import {
   CLES_OPTIONS, combinaisonsConfigs, planConfigs, cleConfig, preparerPrix, optionsTechParDefaut, choixDepuisFicheTelephone,
   ordonnerOption, aPrixPropres,
@@ -58,12 +57,13 @@ function versFormulaire(p) {
       nom: '', description: '', etat: '', sim: '', categorie: CATEGORIES[0], sous_categorie: '', marque: '', public_cible: '', origine: ORIGINES[0],
       prix_detail: '', prix_barre: '', avecGros: false, prix_piece_lot: '', qte_min_gros: '',
       prix_achat: '', reference_fournisseur: '', actif: true, images: [], videos: [],
-      mode_paiement: 'livraison', avance_unitaire: '', multi_versions: false,
+      mode_paiement: 'livraison', avance_unitaire: '', multi_versions: false, livraison_incluse: true,
     }
   }
   return {
     nom: p.nom || '',
     multi_versions: !!p.multi_versions,
+    livraison_incluse: livraisonIncluse(p),
     ...(() => { const f = extraireFicheTelephone(p.description); return { description: f.reste, etat: f.etat, sim: f.sim } })(),
     categorie: categorieCanonique(p.categorie) || CATEGORIES[0], // l'ancien nom « Maison » devient « Maison et cuisine »
     sous_categorie: p.sous_categorie || '',
@@ -90,7 +90,7 @@ function versFormulaire(p) {
 const MODES_PAIEMENT = [
   { valeur: 'livraison', icone: Banknote, titre: 'Paiement à la livraison', texte: 'Le client paie tout à la réception.' },
   { valeur: 'avance', icone: Wallet, titre: 'Avance', texte: 'Le client paie une partie avant l\u2019achat, le reste à la réception.' },
-  { valeur: 'integral', icone: CreditCard, titre: 'Paiement complet', texte: 'Le client paie tout avant l\u2019achat. La livraison est incluse dans le prix.' },
+  { valeur: 'integral', icone: CreditCard, titre: 'Paiement complet', texte: 'Le client paie tout avant l\u2019achat.' },
 ]
 
 const valeursUniques = (liste) => [...new Set(liste.filter(Boolean))]
@@ -394,6 +394,7 @@ export default function FormulaireProduit({ produit, produits = [], onAnnuler, o
       images: form.images,
       videos: form.videos,
       mode_paiement: form.mode_paiement,
+      livraison_incluse: form.livraison_incluse,
       avance_unitaire: avecAvance ? avance : null,   // null sauf en mode « avance » (en paiement complet, la base calcule)
     }
 
@@ -672,6 +673,14 @@ export default function FormulaireProduit({ produit, produits = [], onAnnuler, o
             onChange={(e) => setForm({ ...form, prix_detail: e.target.value })}
             aria-invalid={erreur === MESSAGE_PRIX_REQUIS} placeholder="2500" />
           {erreur === MESSAGE_PRIX_REQUIS && !peutPublier({ prix_detail: prixUnite }) && <p className="err" role="alert">{MESSAGE_PRIX_REQUIS}</p>}
+        </div>
+        <div className="field">
+          <label className="checkbox-row">
+            <input type="checkbox" checked={form.livraison_incluse} aria-describedby="aide-livraison"
+              onChange={(e) => setForm({ ...form, livraison_incluse: e.target.checked })} />
+            <span>Le prix affiché inclut la livraison</span>
+          </label>
+          <p id="aide-livraison" className="fp-aide">Décoche si le client paie la livraison en plus (ex. vêtements par avion, au kilo). Tu lui annonceras les frais à l&apos;appel de confirmation.</p>
         </div>
         {prixPropres && (
           <p className="fp-aide">

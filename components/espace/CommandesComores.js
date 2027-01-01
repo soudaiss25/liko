@@ -22,7 +22,7 @@ import BlocDelai from '@/components/commande/BlocDelai'
 import { BadgeWhatsApp, HistoriqueWhatsApp } from '@/components/commande/SuiviWhatsApp'
 import { textePeriode } from '@/lib/periode'
 import { avanceEnAttente, avanceEstPaiementComplet, avanceNette, remboursementReste } from '@/lib/avance'
-import { formatKMF, normaliserTexte, libelleVariante } from '@/lib/produit'
+import { formatKMF, normaliserTexte, libelleVariante, livraisonIncluse } from '@/lib/produit'
 import { dateLocale, formatDateCourte, referenceEnvoi } from '@/lib/envois'
 import {
   STATUTS_COMMANDE, referenceCommande, labelIle, lienWhatsApp, messageWhatsAppClient,
@@ -191,7 +191,7 @@ function CarteCommande({ commande: c, onOuvrir }) {
       </span>
       <span className="cc-bas">
         <span className="cc-apercu">{apercu}</span>
-        <b>{formatKMF(c.montant_total)} KMF</b>
+        <b>{formatKMF(c.montant_total)} KMF{c.livraison_en_plus ? ' (hors livraison)' : ''}</b>
       </span>
     </button>
   )
@@ -351,7 +351,7 @@ export function DetailCommande({ commande: c, onRetour, onTermine, onErreurRecha
             <input id="montant" className="input" inputMode="numeric" value={montant}
               onChange={(e) => setMontant(e.target.value.replace(/\D/g, ''))} />
             {avancePayee > 0 && <p className="hint">Avance déjà payée : {formatKMF(avancePayee)} KMF</p>}
-            <p className="hint">{avancePayee > 0 ? 'Reste à encaisser' : 'Total de la commande'} : {formatKMF(resteAEncaisser)} KMF</p>
+            <p className="hint">{avancePayee > 0 ? 'Reste à encaisser' : 'Total de la commande'}{c.livraison_en_plus ? ' (hors livraison)' : ''} : {formatKMF(resteAEncaisser)} KMF</p>
           </div>
           {montantDiffere && (
             <div className="field">
@@ -392,7 +392,8 @@ export function DetailCommande({ commande: c, onRetour, onTermine, onErreurRecha
 
       {/* ── Contenu ── */}
       <div className="carte">
-        <h2 className="carte-titre">Contenu · {formatKMF(c.montant_total)} KMF</h2>
+        <h2 className="carte-titre">Contenu · {c.livraison_en_plus ? 'Total (hors livraison) ' : ''}{formatKMF(c.montant_total)} KMF</h2>
+        {c.livraison_en_plus && <p className="cc-en-plus" role="note">Livraison en plus : à annoncer au client</p>}
         <ul className="cc-lignes">
           {(c.lignes || []).map((l) => {
             const av = avancement(l)
@@ -402,6 +403,7 @@ export function DetailCommande({ commande: c, onRetour, onTermine, onErreurRecha
                 <span className="cc-prod">
                   <b>{l.nom}</b>
                   <span>{libelleVariante(l)}</span>
+                  {!livraisonIncluse(l) && <span><b>livraison en plus</b></span>}
                   <span className={`cc-av cc-av-${av.ton}`}>{av.texte}</span>
                 </span>
                 <span className="cc-qte">× {l.quantite}</span>
@@ -484,6 +486,7 @@ const css = `
   .cc-radio { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 14px; cursor: pointer; }
   .cc-radio input { width: 20px; height: 20px; accent-color: ${C.ink}; }
 
+  .cc-en-plus { background: ${C.sand}; border-radius: 8px; padding: 10px 12px; font-weight: 700; margin: 0 0 12px; }
   .cc-lignes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
   .cc-ligne-produit { display: flex; align-items: center; gap: 12px; }
   .cc-thumb {

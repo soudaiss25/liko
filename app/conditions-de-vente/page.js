@@ -18,8 +18,9 @@ export default function ConditionsDeVente() {
       <h2>2. Produits et prix</h2>
       <p>
         Les prix sont indiqués en francs comoriens (KMF). Le prix d&apos;un produit peut être moins cher quand tu en achètes plusieurs d&apos;un coup :
-        le prix de chaque mode est affiché sur la fiche du produit. Le prix affiché comprend la livraison
-        sur les trois îles (Grande Comore, Anjouan, Mohéli).
+        le prix de chaque mode est affiché sur la fiche du produit. Sauf mention contraire sur la fiche du produit, le prix affiché comprend la livraison
+        sur les trois îles (Grande Comore, Anjouan, Mohéli). Quand la fiche indique « Livraison en plus », les frais te sont
+        annoncés avant l&apos;achat, lors de l&apos;appel de confirmation, et se paient à la livraison.
       </p>
 
       <h2>3. Commander</h2>

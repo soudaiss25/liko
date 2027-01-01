@@ -22,7 +22,7 @@ import { LigneDevises, PrixBarre, MentionDevises } from '@/components/ui/Prix'
 import {
   nettoyerChoix, completerChoix, configChoisie, optionsObligatoires, prixSelonChoix, aPrixPropres, libelleCourt, OPTIONS,
 } from '@/lib/configurations'
-import { formatKMF, phraseQuantiteGroupee, variantesAnciennes, libellePublic } from '@/lib/produit'
+import { formatKMF, phraseQuantiteGroupee, variantesAnciennes, libellePublic, livraisonIncluse } from '@/lib/produit'
 import { paiementDe, paiementParPiece } from '@/lib/avance'
 import { estFichierVideo, siteDuLien } from '@/lib/videos'
 import { ResumeAvis, SectionAvis } from '@/components/avis/AvisClients'
@@ -74,7 +74,7 @@ export default function FicheProduit() {
       setChargement(true)
       const { data: p } = await supabase.from('produits')
         // Colonnes listées une à une : jamais de prix d'achat côté visiteur
-        .select('id, nom, description, categorie, sous_categorie, origine, prix_detail, prix_gros, qte_min_gros, mode_paiement, avance_unitaire, actif, images, videos, public_cible, marque, prix_barre, multi_versions')
+        .select('id, nom, description, categorie, sous_categorie, origine, prix_detail, prix_gros, qte_min_gros, mode_paiement, avance_unitaire, livraison_incluse, actif, images, videos, public_cible, marque, prix_barre, multi_versions')
         .eq('id', id)
         .single()
       setProduit(p)
@@ -348,7 +348,7 @@ export default function FicheProduit() {
               )}
             </div>
             <LigneDevises kmf={enGros ? prixLot : sel.prix} className="info-devises" />
-            <p className="info-livraison"><Icone icone={Truck} /> Livraison incluse</p>
+            <p className="info-livraison"><Icone icone={Truck} /> {livraisonIncluse(produit) ? 'Livraison incluse' : 'Livraison en plus : les frais te sont annoncés avant l\u2019achat'}</p>
             <ResumeAvis donnees={avisPublics} />
             <p className="price-note"><b className={`pc-badge pc-badge-${tonPaiement(produit)}`}>{badgePaiement(produit)}</b> {detailPaiement(produit)}</p>
             {lotPossible && (
