@@ -59,7 +59,7 @@ export default function PageMesCommandes() {
       .map((r, i) => (r.data ? {
         numero: r.data.numero, statut: r.data.statut, created_at: r.data.created_at,
         livraison_debut: r.data.livraison_debut, livraison_fin: r.data.livraison_fin,
-        montant_total: r.data.montant_total, code_suivi: codes[i],
+        montant_total: r.data.montant_total, code_suivi: codes[i], livraison_en_plus: r.data.livraison_en_plus,
         montant_avance_requis: r.data.montant_avance_requis, montant_avance_recu: r.data.montant_avance_recu,
         montant_a_rembourser: r.data.montant_a_rembourser,
         rattachee: r.data.rattachee, a_moi: r.data.a_moi,
@@ -175,7 +175,7 @@ function Section({ titre, liste }) {
                   </span>
                 </span>
                 <span className="mc-carte-bas">
-                  <b>{formatKMF(c.montant_total)} KMF</b>
+                  <b>{formatKMF(c.montant_total)} KMF{c.livraison_en_plus ? ' hors livraison' : ''}</b>
                   <span className="mc-voir">Voir le suivi</span>
                 </span>
               </a>

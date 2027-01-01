@@ -22,7 +22,7 @@ import CarteTonAvis from '@/components/avis/CarteTonAvis'
 import FriseCommande from '@/components/commande/FriseCommande'
 import InstructionsAvance from '@/components/commande/InstructionsAvance'
 import { avanceEnAttente, avanceEstPaiementComplet, avanceReste, resteALaLivraison, remboursementReste } from '@/lib/avance'
-import { formatKMF, libelleVariante } from '@/lib/produit'
+import { formatKMF, libelleVariante, livraisonIncluse } from '@/lib/produit'
 import {
   ETAPES, STATUTS_COMMANDE, referenceCommande, formatDate, labelIle,
   lienSuivi, lienWhatsApp, memoriserSuivi, messageErreurCommande,
@@ -176,6 +176,7 @@ export default function PageSuivi() {
             <div className="sv-montant">
               <span>{avanceEstPaiementComplet(commande) ? 'À payer à la réception' : avecAvance ? 'Reste à payer à la livraison' : 'À payer à la livraison'}</span>
               <b>{formatKMF(resteALaLivraison(commande))} KMF</b>
+              {commande.livraison_en_plus && <small>+ frais de livraison, annoncés par notre équipe</small>}
             </div>
           )}
           {aPayer && commande.statut !== 'echec_livraison' && (
@@ -249,6 +250,7 @@ export default function PageSuivi() {
                           : l.etat === 'indisponible' ? 'En rupture chez le fournisseur'
                           : `${l.quantite} × ${formatKMF(l.prix_unitaire)} KMF`}
                       </span>
+                      {!livraisonIncluse(l) && l.etat !== 'retiree' && <span>livraison en plus</span>}
                     </span>
                   </li>
                   )
@@ -336,6 +338,7 @@ const css = `
   }
   .sv-montant span { font-size: 14px; }
   .sv-montant b { font-size: 22px; font-weight: 800; }
+  .sv-montant small { flex-basis: 100%; font-size: 14px; }
 
   .sv-message { font-size: 15px; border-radius: 8px; padding: 12px 16px; margin: 0 0 16px; font-weight: 600; }
   .sv-message-ok { background: #E8F5EE; color: #2c6e4d; }

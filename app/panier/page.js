@@ -11,7 +11,7 @@ import Icone from '@/components/ui/Icone'
 import EtatVide, { EtatErreur } from '@/components/ui/EtatVide'
 import { ChargementListe } from '@/components/ui/Squelette'
 import { getPanier, modifierQuantite, retirerDuPanier, problemeLigne } from '@/lib/cart'
-import { libelleVariante } from '@/lib/produit'
+import { libelleVariante, livraisonIncluse } from '@/lib/produit'
 import { prixConfig, prixBarreConfig } from '@/lib/configurations'
 import { LigneDevises, PrixBarre, MentionDevises } from '@/components/ui/Prix'
 import { affichable } from '@/lib/catalogue'
@@ -53,7 +53,7 @@ export default function Panier() {
     const ids = [...new Set(panierBrut.map((l) => l.id))]
     const { data, error } = await supabase.from('produits')
       // Colonnes listées une à une : jamais de prix d'achat côté visiteur
-      .select('id, nom, categorie, images, prix_detail, prix_barre, prix_gros, qte_min_gros, mode_paiement, avance_unitaire, actif')
+      .select('id, nom, categorie, images, prix_detail, prix_barre, prix_gros, qte_min_gros, mode_paiement, avance_unitaire, livraison_incluse, actif')
       .in('id', ids)
     const resVariantes = await supabase.from('variantes')
       .select('id, produit_id, type_version, modele, taille, couleur, stockage, reseau, etat_produit, prix, prix_barre, disponible')
@@ -110,6 +110,7 @@ export default function Panier() {
   const nbArticles = lignesValides.reduce((sum, l) => sum + nbPiecesLigne(l), 0)
   const avance = avanceEstimee(lignesValides.map((l) => ({ ...l, prix_unite: prixUnite(l) })), produits) // affichage seulement : la base recalcule
   const completSeul = toutEstPaiementComplet(lignesValides, produits)
+  const enPlus = lignesValides.some((l) => !livraisonIncluse(produits[l.id]))
 
   return (
     <div className="app">
@@ -187,6 +188,7 @@ export default function Panier() {
                           ? `${Number(p.prix_gros).toLocaleString('fr-FR')} KMF les ${p.qte_min_gros || 6} pièces`
                           : `${prixUnite(ligne).toLocaleString('fr-FR')} KMF la pièce`}
                       </div>
+                      {!livraisonIncluse(brut) && <div className="ligne-mode">livraison en plus</div>}
                       {ligne.mode !== 'lot' && <PrixBarre barre={prixBarreConfig(varianteDe(ligne), brut)} prix={prixUnite(ligne)} />}
                     </div>
 
@@ -231,7 +233,7 @@ export default function Panier() {
                 </div>
                 <div className="summary-row">
                   <span>Livraison</span>
-                  <span className="summary-livraison">Livraison incluse sur les 3 îles.</span>
+                  <span className="summary-livraison">{enPlus ? 'Livraison en plus pour certains articles : les frais te sont annoncés avant l\u2019achat.' : 'Livraison incluse sur les 3 îles.'}</span>
                 </div>
 
                 <div className="summary-divider" />

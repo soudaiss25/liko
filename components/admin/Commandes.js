@@ -23,7 +23,7 @@ import { etatClicWhatsapp } from '@/lib/whatsappSuivi'
 import { periodeValide, textePeriode } from '@/lib/periode'
 import { avanceReste, avanceEnAttente, avanceEstPaiementComplet, remboursementReste } from '@/lib/avance'
 import { ChargementListe } from '@/components/ui/Squelette'
-import { formatKMF, normaliserTexte, libelleVariante } from '@/lib/produit'
+import { formatKMF, normaliserTexte, libelleVariante, livraisonIncluse } from '@/lib/produit'
 import {
   STATUTS_COMMANDE, referenceCommande, formatDate, labelIle, lienSuivi,
   lienWhatsApp, messageWhatsAppClient, messageErreurCommande,
@@ -308,6 +308,7 @@ function DetailCommande({ commande: c, message, onRetour, agir }) {
                       <span className="ac-ligne-produit-info">
                         <b>{l.nom}</b>
                         <span>{l.quantite} × {formatKMF(l.prix_unitaire)} KMF{libelleVariante(l) ? ` · ${libelleVariante(l)}` : ''}</span>
+                        {!livraisonIncluse(l) && <span><b>livraison en plus</b></span>}
                         {l.envoi_numero && (
                           <span className="ac-envoi">
                             Envoi ENV-{String(l.envoi_numero).padStart(4, '0')} · {l.envoi_statut === 'brouillon' ? 'en préparation' : l.envoi_statut === 'en_route' ? 'en route' : 'reçu'}
@@ -349,9 +350,10 @@ function DetailCommande({ commande: c, message, onRetour, agir }) {
                 )
               })}
             </ul>
+            {c.livraison_en_plus && <p className="ac-ligne-alerte" role="note"><Icone icone={TriangleAlert} taille={18} /> Livraison en plus : à annoncer au client</p>}
             <dl className="ac-totaux">
               {Number(c.montant_livraison) > 0 && <div><dt>Livraison</dt><dd>{formatKMF(c.montant_livraison)} KMF</dd></div>}
-              <div className="ac-total"><dt>Total</dt><dd>{formatKMF(c.montant_total)} KMF</dd></div>
+              <div className="ac-total"><dt>Total{c.livraison_en_plus ? ' (hors livraison)' : ''}</dt><dd>{formatKMF(c.montant_total)} KMF</dd></div>
               {c.montant_encaisse != null && (
                 <div className={Number(c.montant_encaisse) !== Number(c.montant_total) ? 'ac-ecart' : ''}>
                   <dt>Encaissé le {formatDate(c.encaisse_le)}</dt><dd>{formatKMF(c.montant_encaisse)} KMF</dd>

@@ -174,6 +174,7 @@ export function produitAInserer(b, reglages, images) {
     mode_paiement: avance > 0 ? 'avance' : reglages.modePaiement === 'integral' ? 'integral' : 'livraison',
     avance_unitaire: avance > 0 ? avance : null,
     multi_versions: false,
+    livraison_incluse: reglages.livraisonIncluse !== false,
     actif: false,
     images,
     videos: [],
