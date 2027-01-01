@@ -168,6 +168,7 @@ export default function ImportCatalogue({ produits, onFermer, onCrees, onVoirBro
   const estCoche = (b) => b.importer ?? !repetes[b.id]
   const choisis = brouillons.filter(estCoche)
   const prets = choisis.filter(pretACreer)
+  const sansPrix = prets.filter((b) => !(Number(b.prixVente) > 0)).length
   const aVerifier = brouillons.filter((b) => raisonsAVerifier(b).length > 0)
   const affiches = filtre ? aVerifier : brouillons
 
@@ -275,7 +276,12 @@ export default function ImportCatalogue({ produits, onFermer, onCrees, onVoirBro
 
           {brouillons.length > 0 && (
             <div className="im-pied">
-              {choisis.length > prets.length && <p className="im-note">{choisis.length - prets.length} produit{s(choisis.length - prets.length)} coché{s(choisis.length - prets.length)} sans nom ou sans prix : ils ne seront pas créés.</p>}
+              {choisis.length > prets.length && <p className="im-note">{choisis.length - prets.length} produit{s(choisis.length - prets.length)} coché{s(choisis.length - prets.length)} sans nom : ils ne seront pas créés.</p>}
+              {prets.length > 0 && (
+                <p className="im-note" role="status">
+                  {prets.length} produit{s(prets.length)} ser{prets.length > 1 ? 'ont' : 'a'} créé{s(prets.length)} masqué{s(prets.length)}{sansPrix > 0 ? `, dont ${sansPrix} sans prix` : ''}.
+                </p>
+              )}
               <button type="button" className="btn-primary im-large" disabled={prets.length === 0} onClick={creer}>
                 Créer {prets.length} brouillon{s(prets.length)}
               </button>

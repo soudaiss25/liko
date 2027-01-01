@@ -39,6 +39,7 @@ import {
   marquesDe, typeObligatoire, nettoyerLibelle, libelleProche, categorieCanonique, CATEGORIE_ADULTE, formatKMF, prixPieceEnLot,
   modeTailles, variantesAnciennes,
   ordonnerValeurs, taillesProposees, COULEURS_COURANTES,
+  peutPublier, messageErreurPrix, MESSAGE_PRIX_REQUIS,
 } from '@/lib/produit'
 import {
   CLES_OPTIONS, combinaisonsConfigs, planConfigs, cleConfig, preparerPrix, optionsTechParDefaut, choixDepuisFicheTelephone,
@@ -69,7 +70,7 @@ function versFormulaire(p) {
     marque: p.marque || '',
     public_cible: p.public_cible || '',
     origine: p.origine || ORIGINES[0],
-    prix_detail: p.prix_detail ?? '',
+    prix_detail: peutPublier(p) ? p.prix_detail : '',   // 0 = pas encore de prix : champ vide
     prix_barre: p.prix_barre ?? '',
     avecGros: !!p.prix_gros,
     // En base on a le total du lot → on le repasse en prix par pièce pour le formulaire
@@ -296,7 +297,7 @@ export default function FormulaireProduit({ produit, produits = [], onAnnuler, o
     const concernees = multi ? actuelles || [] : (actuelles || []).filter((a) => !estVersion(a))
     const { aAjouter, aRetirer } = planConfigs(concernees, combinaisons, initiales)
     // Une version gardée sans prix propre reçoit le prix de base si le prix du produit devient le plus bas des autres
-    if (!multi && prixPropres) {
+    if (!multi && prixPropres && prixUnite > 0) {
       for (const a of (actuelles || []).filter((x) => estVersion(x) && x.prix == null)) {
         const { error: e } = await supabase.from('variantes').update({ prix: Number(form.prix_detail) }).eq('id', a.id)
         if (e) throw e
@@ -304,7 +305,7 @@ export default function FormulaireProduit({ produit, produits = [], onAnnuler, o
     }
     const prixFinal = new Map(combinaisons.map((c, i) => [cleConfig(c), resultatPrix.prix[i]]))
     const reglage = (c) => ({
-      prix: prixFinal.get(cleConfig(c)) ?? null,
+      prix: prixFinal.get(cleConfig(c)) || null,   // produit sans prix : pas de prix à 0 sur les configurations
       prix_barre: reglageDe(c).prix_barre === '' ? null : Number(reglageDe(c).prix_barre),
       disponible: reglageDe(c).disponible !== false,
     })
@@ -344,7 +345,10 @@ export default function FormulaireProduit({ produit, produits = [], onAnnuler, o
     if (!multi && gardeesType.length === 0 && telephone && ((choixActifs.etat_produit || []).length === 0 || (choixActifs.reseau || []).length === 0)) { setErreur('Pour un téléphone ou une tablette, choisis au moins un état et un réseau (avec ou sans carte SIM).'); return }
     if (doublon && !doublonIgnore) { setErreur('Un produit du même nom existe déjà : ouvre-le, ou choisis « Créer quand même ».'); return }
     if (typeEnAttente || marqueEnAttente) { setErreur('Un nom ressemble à un autre déjà utilisé : choisis « Oui » ou « Non » sous le champ.'); return }
-    if (prixUnite <= 0) { setErreur('Indique un prix à l\u2019unité valide.'); return }
+    // Masqué, le produit peut attendre son prix ; en ligne, le prix est obligatoire
+    if (form.actif && !peutPublier({ prix_detail: prixUnite })) { setErreur(MESSAGE_PRIX_REQUIS); return }
+    if (prixUnite < 0) { setErreur('Indique un prix à l\u2019unité valide.'); return }
+    if (form.avecGros && prixUnite === 0) { setErreur('Indique le prix à l\u2019unité avant d\u2019ajouter un lot.'); return }
     if (!prixBarreValide(form.prix_barre, resultatPrix.prixDetail)) { setErreur('Le prix avant réduction doit être plus élevé que le prix de vente.'); return }
     const barreFaux = configsReglees.findIndex((c, i) => c.prix_barre !== '' && Number(c.prix_barre) <= resultatPrix.prix[i] + (resultatPrix.prix[i] == null ? prixUnite : 0))
     if (barreFaux !== -1) { setErreur('Dans le tableau des configurations, un prix barré n\u2019est pas plus élevé que le prix de vente.'); return }
@@ -396,10 +400,10 @@ export default function FormulaireProduit({ produit, produits = [], onAnnuler, o
     let id = idProduit
     if (id) {
       const { error } = await supabase.from('produits').update(payload).eq('id', id)
-      if (error) { setErreur('Le produit n\u2019a pas pu être enregistré. Vérifie ta connexion et réessaie.'); setEnvoi(false); return }
+      if (error) { setErreur(messageErreurPrix(error) || 'Le produit n\u2019a pas pu être enregistré. Vérifie ta connexion et réessaie.'); setEnvoi(false); return }
     } else {
       const { data, error } = await supabase.from('produits').insert({ ...payload, id: idNouveau }).select('id').single()
-      if (error || !data) { setErreur('Le produit n\u2019a pas pu être créé. Vérifie ta connexion et réessaie.'); setEnvoi(false); return }
+      if (error || !data) { setErreur(messageErreurPrix(error) || 'Le produit n\u2019a pas pu être créé. Vérifie ta connexion et réessaie.'); setEnvoi(false); return }
       id = data.id
       setIdCree(id)
     }
@@ -666,7 +670,8 @@ export default function FormulaireProduit({ produit, produits = [], onAnnuler, o
           <label className="label" htmlFor="prix_detail">Prix à l&apos;unité (KMF)</label>
           <input id="prix_detail" className="input" type="number" inputMode="numeric" value={form.prix_detail}
             onChange={(e) => setForm({ ...form, prix_detail: e.target.value })}
-            placeholder="2500" />
+            aria-invalid={erreur === MESSAGE_PRIX_REQUIS} placeholder="2500" />
+          {erreur === MESSAGE_PRIX_REQUIS && !peutPublier({ prix_detail: prixUnite }) && <p className="err" role="alert">{MESSAGE_PRIX_REQUIS}</p>}
         </div>
         {prixPropres && (
           <p className="fp-aide">

@@ -58,11 +58,14 @@ export default function CarteImport({ b, categorie, doublon, coche, onChange }) 
           <label className="label" htmlFor={id('desc')}>Description</label>
           <textarea id={id('desc')} className="input textarea" rows={3} value={b.description} onChange={(e) => onChange({ description: e.target.value })} />
           <p className="im-achat">
-            Achat : {b.prix} {DEVISES[b.devise] || b.devise}{b.prixAchatKMF ? ` = ${formatKMF(b.prixAchatKMF)} KMF` : ''}
+            {b.prix == null
+              ? 'Achat : prix non indiqué sur le catalogue'
+              : <>Achat : {b.prix} {DEVISES[b.devise] || b.devise}{b.prixAchatKMF ? ` = ${formatKMF(b.prixAchatKMF)} KMF` : ''}</>}
           </p>
           <label className="label" htmlFor={id('prix')}>Prix de vente (KMF)</label>
           <input id={id('prix')} className="input" type="number" inputMode="numeric" min="0" value={b.prixVente}
-            onChange={(e) => onChange({ prixVente: e.target.value, prixModifie: true })} />
+            aria-describedby={id('prix-aide')} onChange={(e) => onChange({ prixVente: e.target.value, prixModifie: true })} />
+          <p id={id('prix-aide')} className="im-achat">Facultatif : tu pourras le mettre plus tard. Sans prix, le produit reste masqué.</p>
         </div>
       </div>
 

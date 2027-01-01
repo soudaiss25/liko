@@ -114,7 +114,7 @@ export function brouillonDepuisIA(p, { page, rang, photos, reglages, taux }) {
     page,
     rang,
     reference,
-    nom: nettoyerLibelle(p.nom_propose) || `Produit ${reference}`,
+    nom: nettoyerLibelle(p.nom_propose) || (reference ? `Produit ${reference}` : `Produit page ${page} n°${rang + 1}`),
     description: p.description_proposee || '',
     prix: p.prix_achat,
     devise: p.devise,
@@ -139,19 +139,25 @@ export function brouillonDepuisIA(p, { page, rang, photos, reglages, taux }) {
 /* Pourquoi l'admin doit regarder cette carte (liste vide = rien de spécial) */
 export function raisonsAVerifier(b) {
   const raisons = []
-  if (!b.prixAchatKMF) raisons.push(`Prix d’achat en ${b.devise} : pas de taux, à calculer`)
-  if (!(Number(b.prixVente) > 0)) raisons.push('Prix de vente manquant')
+  const sansPrixAchat = b.prix == null
+  if (sansPrixAchat) {
+    if (!(Number(b.prixVente) > 0)) raisons.push('Prix à renseigner')
+  } else {
+    if (!b.prixAchatKMF) raisons.push(`Prix d’achat en ${b.devise} : pas de taux, à calculer`)
+    if (!(Number(b.prixVente) > 0)) raisons.push('Prix de vente manquant')
+  }
   if (b.couleurs.some((c) => c.aVerifier)) raisons.push('Couleur à vérifier')
   if (!b.photo) raisons.push('Photo principale absente')
   if (b.couleurs.some((c) => !c.photo)) raisons.push('Photo de couleur absente')
   return raisons
 }
 
-export const pretACreer = (b) => !!b.nom.trim() && Number(b.prixVente) > 0
+/* Un nom suffit : sans prix, le brouillon est créé quand même et reste masqué */
+export const pretACreer = (b) => !!b.nom.trim()
 
 /* La ligne `produits` d'un brouillon. Toujours masqué : rien n'est publié tout seul. */
 export function produitAInserer(b, reglages, images) {
-  const prix = Number(b.prixVente)
+  const prix = Number(b.prixVente) > 0 ? Number(b.prixVente) : 0
   const codes = Object.fromEntries(b.couleurs.filter((c) => c.code && c.nom.trim()).map((c) => [c.nom.trim(), c.code]))
   const avance = reglages.modePaiement === 'avance' ? Math.min(Number(reglages.avance) || 0, prix) : 0
   return {

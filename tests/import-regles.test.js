@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest'
-import { normaliserCadre, sansCjk, validerReponse, nomDeCouleur } from '@/lib/ia/lireCatalogue'
+import { normaliserCadre, sansCjk, validerReponse, nomDeCouleur, CONSIGNE } from '@/lib/ia/lireCatalogue'
 import {
   prixAchatKMF, prixDeVente, rapprocherCouleur, nomsProches, couleursDouteuses, finaliserCouleurs,
-  produitDeReference, doublons, codeFournisseur, brouillonDepuisIA, produitAInserer, variantesDe, raisonsAVerifier,
+  produitDeReference, doublons, codeFournisseur, brouillonDepuisIA, produitAInserer, variantesDe, raisonsAVerifier, pretACreer,
 } from '@/components/admin/import/regles'
 import { photoDeCouleur, repereCouleur } from '@/lib/photosCouleur'
 
@@ -39,10 +39,11 @@ describe('Validation de la réponse de l’IA', () => {
     expect(ignores).toEqual([])
     expect(produits[0].photo_principale).toEqual({ x0: 0.03, y0: 0.191, x1: 0.325, y1: 0.781 })
   })
-  it('refuse un prix négatif, avec un motif', () => {
+  // Mission 26 : un prix négatif ne fait plus rejeter le produit, il est simplement ignoré
+  it('un prix négatif devient « pas de prix », le produit est gardé', () => {
     const { produits, ignores } = validerReponse(reponse({ prix_achat: -3 }))
-    expect(produits).toEqual([])
-    expect(ignores[0]).toEqual({ reference: 'Y112', motif: 'prix manquant ou négatif' })
+    expect(ignores).toEqual([])
+    expect(produits[0]).toMatchObject({ reference: 'Y112', prix_achat: null })
   })
   it('ne garde pas un cadre hors limites', () => {
     const { produits } = validerReponse(reponse({ photo_principale: [-10, 0, 1500, 400] }))
@@ -134,5 +135,57 @@ describe('Photo de la couleur choisie', () => {
     expect(photoDeCouleur(images, 'Vert prairie')).toBe(1)
     expect(photoDeCouleur(images, 'Vert')).toBe(2)
     expect(photoDeCouleur(images, 'Noir')).toBe(-1)
+  })
+})
+
+/* ─── Mission 26 : les catalogues sans prix ─── */
+describe('Lecture d’un catalogue sans prix ni référence', () => {
+  const sansRien = { reference: '', prix_achat: null }
+
+  it('garde un produit qui a un nom et une photo', () => {
+    const { produits, ignores } = validerReponse(reponse(sansRien))
+    expect(ignores).toEqual([])
+    expect(produits[0]).toMatchObject({ reference: '', prix_achat: null, nom_propose: 'Robe longue imprimé tropical' })
+    expect(produits[0].photo_principale).not.toBeNull()
+  })
+  it('un prix à 0, vide, négatif ou illisible donne null', () => {
+    for (const prix_achat of [0, '0', '', -5, 'abc', null, undefined]) {
+      expect(validerReponse(reponse({ prix_achat })).produits[0].prix_achat, String(prix_achat)).toBeNull()
+    }
+    expect(validerReponse(reponse({ prix_achat: '3.5' })).produits[0].prix_achat).toBe(3.5)
+  })
+  it('écarte un produit sans nom, sans photo et sans référence', () => {
+    const { produits, ignores } = validerReponse(reponse({ ...sansRien, nom_propose: '', photo_principale: null, couleurs: [] }))
+    expect(produits).toEqual([])
+    expect(ignores).toEqual([{ reference: '?', motif: 'rien d’exploitable (ni nom, ni photo, ni référence)' }])
+  })
+  it('garde un produit qui n’a qu’une couleur en photo', () => {
+    const couleurs = [{ code: '', nom_fr: '', photo: [10, 10, 500, 500] }]
+    expect(validerReponse(reponse({ ...sansRien, nom_propose: '', photo_principale: null, couleurs })).produits).toHaveLength(1)
+  })
+  it('la consigne demande null quand le prix n’est pas écrit', () => {
+    expect(CONSIGNE).toContain('mets "prix_achat": null')
+    expect(CONSIGNE).not.toContain('"prix_achat": 3.00')
+  })
+})
+
+describe('Brouillon sans prix', () => {
+  const lu = validerReponse(reponse({ reference: '', nom_propose: '', prix_achat: null })).produits[0]
+  const brouillon = (modePaiement) => {
+    const reglages = { categorie: 'Véhicules', origine: 'Chine', tailles: [], multiplicateur: 3, arrondi: 500, modePaiement, avance: 5000 }
+    const b = brouillonDepuisIA({ ...lu, couleurs: finaliserCouleurs(lu.couleurs) }, { page: 2, rang: 0, photos: { principale: 'P', couleurs: ['C'] }, reglages, taux: { USD: 440 } })
+    return { b, ligne: produitAInserer(b, reglages, ['u']) }
+  }
+
+  it('a un nom par défaut, une seule raison pour le prix, et peut être créé', () => {
+    const { b } = brouillon('livraison')
+    expect(b).toMatchObject({ nom: 'Produit page 2 n°1', prix: null, prixAchatKMF: null, prixVente: '' })
+    expect(raisonsAVerifier(b)).toEqual(['Prix à renseigner'])
+    expect(pretACreer(b)).toBe(true)
+  })
+  it('est créé masqué à 0 KMF, avec un mode de paiement accepté par la base', () => {
+    for (const [reglage, attendu] of [['livraison', 'livraison'], ['avance', 'livraison'], ['integral', 'integral']]) {
+      expect(brouillon(reglage).ligne).toMatchObject({ prix_detail: 0, prix_achat: null, actif: false, mode_paiement: attendu, avance_unitaire: null })
+    }
   })
 })
