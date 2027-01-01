@@ -13,11 +13,11 @@
 */
 
 import { useState } from 'react'
-import { ClipboardList, Camera, Clock, EyeOff, Trash2, RefreshCw } from 'lucide-react'
+import { ClipboardList, Camera, Clock, EyeOff, Trash2, RefreshCw, Tag } from 'lucide-react'
 import ProduitImage from '@/components/ProduitImage'
 import Icone from '@/components/ui/Icone'
 import { calculerVentes, STATUT_A_TRAITER } from '@/lib/ventes'
-import { formatKMF, normaliserTexte } from '@/lib/produit'
+import { formatKMF, normaliserTexte, peutPublier } from '@/lib/produit'
 
 import { C } from '@/lib/theme'
 const UN_JOUR = 24 * 60 * 60 * 1000
@@ -133,6 +133,8 @@ export default function Dashboard({ produits, commandes, items, onVoirProduits, 
   const masques = produits.filter((p) => !p.actif).length
   const jamaisVendus = produits.filter((p) => p.actif && !ventesToutTemps[p.id]).length
 
+  const sansPrix = produits.filter((p) => !peutPublier(p)).length
+
   const taches = [
     aTraiter > 0 && {
       icone: ClipboardList, texte: `${aTraiter} commande${aTraiter > 1 ? 's' : ''} à confirmer`,
@@ -142,6 +144,11 @@ export default function Dashboard({ produits, commandes, items, onVoirProduits, 
       icone: Camera, texte: `${sansPhoto} produit${sansPhoto > 1 ? 's' : ''} en ligne sans photo`,
       detail: 'Un produit sans photo se vend beaucoup moins',
       action: () => onVoirProduits({ sansPhoto: true, statut: 'en_ligne' }),
+    },
+    sansPrix > 0 && {
+      icone: Tag, texte: `${sansPrix} produit${sansPrix > 1 ? 's' : ''} sans prix`,
+      detail: 'Masqués tant que le prix n\u2019est pas renseigné',
+      action: () => onVoirProduits({ statut: 'sans_prix' }),
     },
     jamaisVendus > 0 && {
       icone: Clock, texte: `${jamaisVendus} produit${jamaisVendus > 1 ? 's' : ''} jamais vendu${jamaisVendus > 1 ? 's' : ''}`,

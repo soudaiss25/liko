@@ -14,14 +14,14 @@ import ProduitImage from '@/components/ProduitImage'
 import Icone from '@/components/ui/Icone'
 import EtatVide from '@/components/ui/EtatVide'
 import Badge from '@/components/ui/Badge'
-import { CATEGORIES, formatKMF, prixPieceEnLot, normaliserTexte } from '@/lib/produit'
+import { CATEGORIES, formatKMF, prixPieceEnLot, normaliserTexte, peutPublier } from '@/lib/produit'
 
 import { C } from '@/lib/theme'
 /* Valeurs "rien de filtré". Exportée pour que la page puisse s'en servir. */
 export const FILTRES_VIDES = {
   texte: '',
   categorie: 'Toutes',
-  statut: 'tous',        // 'tous' | 'en_ligne' | 'masques'
+  statut: 'tous',        // 'tous' | 'en_ligne' | 'masques' | 'sans_prix'
   sansPhoto: false,
   avecLot: false,
   jamaisVendu: false,
@@ -56,6 +56,7 @@ export default function ListeProduits({
     if (filtres.categorie !== 'Toutes' && p.categorie !== filtres.categorie) return false
     if (!ignorerStatut && filtres.statut === 'en_ligne' && !p.actif) return false
     if (!ignorerStatut && filtres.statut === 'masques' && p.actif) return false
+    if (!ignorerStatut && filtres.statut === 'sans_prix' && peutPublier(p)) return false
     if (filtres.sansPhoto && p.images && p.images.length > 0) return false
     if (filtres.avecLot && !p.prix_gros) return false
     if (filtres.jamaisVendu && piecesVendues(p) > 0) return false
@@ -68,8 +69,9 @@ export default function ListeProduits({
   const tries = [...resultats].sort((a, b) => {
     switch (filtres.tri) {
       case 'vendus': return piecesVendues(b) - piecesVendues(a)
-      case 'prix_asc': return Number(a.prix_detail) - Number(b.prix_detail)
-      case 'prix_desc': return Number(b.prix_detail) - Number(a.prix_detail)
+      // Les produits sans prix vont à la fin, dans les deux sens
+      case 'prix_asc': return peutPublier(b) - peutPublier(a) || Number(a.prix_detail) - Number(b.prix_detail)
+      case 'prix_desc': return peutPublier(b) - peutPublier(a) || Number(b.prix_detail) - Number(a.prix_detail)
       case 'nom': return (a.nom || '').localeCompare(b.nom || '', 'fr')
       default: return new Date(b.created_at) - new Date(a.created_at)
     }
@@ -81,6 +83,7 @@ export default function ListeProduits({
     tous: baseStatut.length,
     en_ligne: baseStatut.filter((p) => p.actif).length,
     masques: baseStatut.filter((p) => !p.actif).length,
+    sans_prix: baseStatut.filter((p) => !peutPublier(p)).length,
   }
 
   /* Publier en lot : seulement dans la vue « Brouillons » */
@@ -134,6 +137,7 @@ export default function ListeProduits({
               { id: 'tous', label: 'Tous' },
               { id: 'en_ligne', label: 'En ligne' },
               { id: 'masques', label: 'Brouillons' },
+              { id: 'sans_prix', label: 'Sans prix' },
             ].map((s) => (
               <button
                 key={s.id}
@@ -249,7 +253,7 @@ export default function ListeProduits({
                 </div>
 
                 <div className="lp-prix">
-                  <b>{formatKMF(p.prix_detail)} KMF</b>
+                  {peutPublier(p) ? <b>{formatKMF(p.prix_detail)} KMF</b> : <Badge ton="or">Prix à renseigner</Badge>}
                   {p.prix_gros && (
                     <span className="lp-prix-gros">en lot : {formatKMF(prixPieceEnLot(p))} KMF/pièce</span>
                   )}
@@ -288,7 +292,7 @@ const css = `
   .lf-select { flex: 1 1 180px; width: auto; }
 
   .lf-segment {
-    display: flex; background: ${C.sand}; border-radius: 8px; padding: 4px; gap: 4px;
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); background: ${C.sand}; border-radius: 8px; padding: 4px; gap: 4px;
     flex: 1 1 100%;
   }
   .lf-seg {
@@ -365,7 +369,7 @@ const css = `
   .lp-btn-danger:hover { background: #fbf0ee; border-color: #e9c9c4; }
 
   @media (min-width: 800px) {
-    .lf-segment { flex: 0 0 auto; }
+    .lf-segment { display: flex; flex: 0 0 auto; }
   }
 
   @media (max-width: 700px) {

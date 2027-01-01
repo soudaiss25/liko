@@ -24,6 +24,7 @@ import { useGardeAcces } from '@/lib/garde'
 import { supprimerPhotosProduit } from '@/lib/photos'
 import { supprimerVideosStockage } from '@/lib/videos'
 import { calculerVentes } from '@/lib/ventes'
+import { peutPublier, messageErreurPrix, MESSAGE_PRIX_REQUIS } from '@/lib/produit'
 import Dashboard from '@/components/admin/Dashboard'
 import ListeProduits, { FILTRES_VIDES } from '@/components/admin/ListeProduits'
 import FormulaireProduit from '@/components/admin/FormulaireProduit'
@@ -108,9 +109,19 @@ export default function Admin() {
 
   /* Publier plusieurs brouillons d'un coup (par paquets : l'adresse de la requête reste courte) */
   const publier = async (ids) => {
-    for (let i = 0; i < ids.length; i += 100) {
-      const { error } = await supabase.from('produits').update({ actif: true }).in('id', ids.slice(i, i + 100))
-      if (error) { window.alert('La publication a échoué. Réessaie.'); break }
+    const avecPrix = ids.filter((id) => peutPublier(produits.find((p) => p.id === id)))
+    const sansPrix = ids.length - avecPrix.length
+    let publies = 0
+    setSucces('')
+    for (let i = 0; i < avecPrix.length; i += 100) {
+      const paquet = avecPrix.slice(i, i + 100)
+      const { error } = await supabase.from('produits').update({ actif: true }).in('id', paquet)
+      if (error) { window.alert(messageErreurPrix(error) || 'La publication a échoué. Réessaie.'); break }
+      publies += paquet.length
+    }
+    if (sansPrix > 0) {
+      const s = (n) => (n > 1 ? 's' : '')
+      setSucces(`${publies} produit${s(publies)} publié${s(publies)}. ${sansPrix} produit${s(sansPrix)} sans prix ${sansPrix > 1 ? 'sont restés masqués' : 'est resté masqué'}.`)
     }
     await chargerDonnees()
   }
@@ -127,7 +138,9 @@ export default function Admin() {
 
   /* ── Actions sur un produit ── */
   const toggleActif = async (p) => {
-    await supabase.from('produits').update({ actif: !p.actif }).eq('id', p.id)
+    if (!p.actif && !peutPublier(p)) { window.alert(MESSAGE_PRIX_REQUIS); return }
+    const { error } = await supabase.from('produits').update({ actif: !p.actif }).eq('id', p.id)
+    if (error) window.alert(messageErreurPrix(error) || 'La modification a échoué. Réessaie.')
     chargerDonnees()
   }
 
